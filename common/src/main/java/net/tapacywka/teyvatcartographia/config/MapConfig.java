@@ -194,6 +194,23 @@ public final class MapConfig {
     public static final EnumValue<EdgeMotion> MAP_OUTLINE_MOTION;
     /** The world border ("World border" / «Барьер мира», off by default) as a red line on both maps, everything beyond it darker (BorderLine). */
     public static final BoolValue WORLD_BORDER;
+    /**
+     * Waystones: the land around its stones ({@code WaystoneLand}, off by default): a grey silhouette around a stone not
+     * activated, the land in its biomes' colours around an activated one, and the stones in that circle shown.
+     */
+    public static final BoolValue WAYSTONE_LAND;
+    /** How far around each stone, in chunks. */
+    public enum StoneReach {
+        CHUNKS_16(16), CHUNKS_32(32), CHUNKS_64(64), CHUNKS_128(128);
+
+        public final int chunks;
+
+        StoneReach(int chunks) {
+            this.chunks = chunks;
+        }
+    }
+
+    public static final EnumValue<StoneReach> WAYSTONE_LAND_RADIUS;
     public static final ListValue PLANTS_HIDDEN;
     public static final IntValue WATER_DEPTH;
     public static final IntValue SHALLOW_WATER;
@@ -355,6 +372,10 @@ public final class MapConfig {
         XAERO_PIN_TYPE = b.choice("pinType", MarkerType.STAR, List.copyOf(MarkerType.customTypes()));
         XAERO_HIDDEN = b.bool("hidden", true);
         XAERO_DEATHS = b.bool("deaths", false);
+        b.pop();
+        b.push("waystones");
+        WAYSTONE_LAND = b.bool("land", false);
+        WAYSTONE_LAND_RADIUS = b.choice("landRadius", StoneReach.CHUNKS_32);
         b.pop();
         b.push("sable");
         SABLE_RADAR = b.choice("radar", RadarRules.Show.BOTH);

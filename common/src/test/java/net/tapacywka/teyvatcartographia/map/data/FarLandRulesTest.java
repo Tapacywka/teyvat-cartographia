@@ -222,16 +222,19 @@ class FarLandRulesTest {
         for (int z = 0; z < 16; z++) for (int x = 0; x < 16; x++) assertFalse(FarLandRules.water(FarLandRules.ALL_LAND, x, z));
     }
 
+    /** One biome's colour everywhere: land and coast keep it, the alpha says which. */
+    private static final int RGB = 0x5A8C3C, LAND = FarLandRules.kept(false, RGB), COAST = FarLandRules.kept(true, RGB);
+
     private static ChunkShader.Result shade(long[] own, long[] north, long[] south, long[] west, long[] east) {
-        return FarLandRules.shade(0, 0, 1, own, north, south, west, east, WORLD);
+        return FarLandRules.shade(0, 0, 1, own, north, south, west, east, WORLD, (x, z) -> RGB);
     }
 
     @Test
-    void landIsAVeilAndWaterStaysTheFog() {
+    void landKeepsItsBiomeAndWaterStaysTheFog() {
         long[] l = FarLandRules.ALL_LAND, w = FarLandRules.ALL_WATER;
         ChunkShader.Result land = shade(l, l, l, l, l);
         for (int i = 0; i < 256; i++) {
-            assertEquals(FarLandRules.LAND_ABGR, land.abgr()[i]);
+            assertEquals(LAND, land.abgr()[i]);
             assertEquals(MapTile.FLAG_KNOWN, land.flags()[i]);
         }
         ChunkShader.Result water = shade(w, l, l, l, l);
@@ -247,11 +250,11 @@ class FarLandRulesTest {
         FarLandRules.setWater(own, 8, 8);
         int[] p = shade(own, l, l, l, l).abgr();
         assertEquals(0, p[8 * 16 + 8]);
-        assertEquals(FarLandRules.COAST_ABGR, p[8 * 16 + 7]);
-        assertEquals(FarLandRules.COAST_ABGR, p[8 * 16 + 9]);
-        assertEquals(FarLandRules.COAST_ABGR, p[7 * 16 + 8]);
-        assertEquals(FarLandRules.COAST_ABGR, p[9 * 16 + 8]);
-        assertEquals(FarLandRules.LAND_ABGR, p[7 * 16 + 7], "a corner does not touch");
+        assertEquals(COAST, p[8 * 16 + 7]);
+        assertEquals(COAST, p[8 * 16 + 9]);
+        assertEquals(COAST, p[7 * 16 + 8]);
+        assertEquals(COAST, p[9 * 16 + 8]);
+        assertEquals(LAND, p[7 * 16 + 7], "a corner does not touch");
     }
 
     /** The coast runs on across cells: the cells beside say what lies over the edge, on every side. */
@@ -260,14 +263,14 @@ class FarLandRulesTest {
         long[] l = FarLandRules.ALL_LAND, w = FarLandRules.ALL_WATER;
         int[] north = shade(l, w, l, l, l).abgr(), south = shade(l, l, w, l, l).abgr(), west = shade(l, l, l, w, l).abgr(), east = shade(l, l, l, l, w).abgr();
         for (int i = 0; i < 16; i++) {
-            assertEquals(FarLandRules.COAST_ABGR, north[i]);
-            assertEquals(FarLandRules.LAND_ABGR, north[16 + i]);
-            assertEquals(FarLandRules.COAST_ABGR, south[15 * 16 + i]);
-            assertEquals(FarLandRules.LAND_ABGR, south[14 * 16 + i]);
-            assertEquals(FarLandRules.COAST_ABGR, west[i * 16]);
-            assertEquals(FarLandRules.LAND_ABGR, west[i * 16 + 1]);
-            assertEquals(FarLandRules.COAST_ABGR, east[i * 16 + 15]);
-            assertEquals(FarLandRules.LAND_ABGR, east[i * 16 + 14]);
+            assertEquals(COAST, north[i]);
+            assertEquals(LAND, north[16 + i]);
+            assertEquals(COAST, south[15 * 16 + i]);
+            assertEquals(LAND, south[14 * 16 + i]);
+            assertEquals(COAST, west[i * 16]);
+            assertEquals(LAND, west[i * 16 + 1]);
+            assertEquals(COAST, east[i * 16 + 15]);
+            assertEquals(LAND, east[i * 16 + 14]);
         }
     }
 
@@ -276,10 +279,10 @@ class FarLandRulesTest {
     void theWorldBorderEndsTheLand() {
         long[] l = FarLandRules.ALL_LAND;
         FarLandRules.Bounds small = new FarLandRules.Bounds(-100, -100, 8, 100);
-        int[] cut = FarLandRules.shade(0, 0, 1, l, l, l, l, l, small).abgr();
-        assertEquals(FarLandRules.LAND_ABGR, cut[3 * 16 + 7]);
+        int[] cut = FarLandRules.shade(0, 0, 1, l, l, l, l, l, small, (x, z) -> RGB).abgr();
+        assertEquals(LAND, cut[3 * 16 + 7]);
         assertEquals(0, cut[3 * 16 + 8], "column 8 lies past the border at x = 8");
-        int[] past = FarLandRules.shade(10, 0, 1, l, l, l, l, l, small).abgr();
+        int[] past = FarLandRules.shade(10, 0, 1, l, l, l, l, l, small, (x, z) -> RGB).abgr();
         for (int v : past) assertEquals(0, v);
         assertTrue(small.cellOutside(10, 0, 1));
         assertFalse(small.cellOutside(0, 0, 1));
@@ -294,8 +297,8 @@ class FarLandRulesTest {
     void coarseCellsStandForMoreBlocks() {
         long[] l = FarLandRules.ALL_LAND;
         FarLandRules.Bounds small = new FarLandRules.Bounds(-1000, -1000, 64, 1000);
-        int[] cut = FarLandRules.shade(0, 0, 8, l, l, l, l, l, small).abgr();
-        assertEquals(FarLandRules.LAND_ABGR, cut[7], "pixel 7 stands for blocks 56 to 63");
+        int[] cut = FarLandRules.shade(0, 0, 8, l, l, l, l, l, small, (x, z) -> RGB).abgr();
+        assertEquals(LAND, cut[7], "pixel 7 stands for blocks 56 to 63");
         assertEquals(0, cut[8], "pixel 8 stands for blocks 64 to 71");
     }
 

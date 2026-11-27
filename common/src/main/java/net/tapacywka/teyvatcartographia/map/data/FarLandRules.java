@@ -55,6 +55,23 @@ public final class FarLandRules {
     /** Land: a pale veil at 17%; the coast (land beside water): a brighter line at 45%. */
     static final int LAND_ABGR = abgr(43, 200, 212, 232), COAST_ABGR = abgr(115, 225, 232, 245);
 
+    /**
+     * What a picture keeps of a pixel of land: the colour of its biome, and in the alpha whether it is land
+     * ({@link #KEPT_LAND}) or coast ({@link #KEPT_COAST}). {@link FarTint} makes the veil or the tints of it on the way
+     * to the GPU, so one picture serves every look.
+     */
+    static final int KEPT_LAND = 0xFF, KEPT_COAST = 0xFE;
+
+    /** The colour of the land's biome at a place, 0xRRGGBB. */
+    interface Colours {
+        int rgb(double x, double z);
+    }
+
+    /** A kept pixel of land or coast in a biome's colour (0xRRGGBB). */
+    static int kept(boolean coast, int rgb) {
+        return abgr(coast ? KEPT_COAST : KEPT_LAND, rgb >> 16 & 0xFF, rgb >> 8 & 0xFF, rgb & 0xFF);
+    }
+
     /** What the corners of a square say. */
     static final int UNSURE = 0, LAND = 1, WATER = 2;
 
@@ -248,10 +265,10 @@ public final class FarLandRules {
     }
 
     /**
-     * The picture of cell (x, z) of a level with this {@code step}: {@code own} and the cells beside it, land a veil, land
-     * beside water the coast, water and what lies beyond the border nothing.
+     * The picture of cell (x, z) of a level with this {@code step}: {@code own} and the cells beside it, land and land
+     * beside water (the coast) kept in their biome's colour ({@link #kept}), water and what lies beyond the border nothing.
      */
-    static ChunkShader.Result shade(int x, int z, int step, long[] own, long[] north, long[] south, long[] west, long[] east, Bounds bounds) {
+    static ChunkShader.Result shade(int x, int z, int step, long[] own, long[] north, long[] south, long[] west, long[] east, Bounds bounds, Colours colours) {
         boolean inside = !bounds.cellOutside(x, z, step);
         if (!inside || Arrays.equals(own, ALL_WATER)) return new ChunkShader.Result(x, z, NO_PIXELS, NO_HEIGHTS, WATER_FLAGS, NO_LIGHT, 0, null, false);
         int[] pixels = new int[256];
@@ -267,7 +284,7 @@ public final class FarLandRules {
                 flags[i] = MapTile.FLAG_KNOWN;
                 boolean coast = (cx > 0 ? water(own, cx - 1, cz) : water(west, 15, cz)) || (cx < 15 ? water(own, cx + 1, cz) : water(east, 0, cz))
                         || (cz > 0 ? water(own, cx, cz - 1) : water(north, cx, 15)) || (cz < 15 ? water(own, cx, cz + 1) : water(south, cx, 0));
-                pixels[i] = coast ? COAST_ABGR : LAND_ABGR;
+                pixels[i] = kept(coast, colours.rgb(wx, wz));
             }
         }
         return new ChunkShader.Result(x, z, pixels, NO_HEIGHTS, flags, NO_LIGHT, 0, null, false);

@@ -75,6 +75,10 @@ public final class MapTile {
         lightDirty = true;
     });
     boolean diskDirty;
+    /** A picture of the far land: blocks a pixel stands for ({@link FarTint} lays it on the way to the GPU); 0 for the map. */
+    int farStep;
+    /** The {@link FarTint#version} the far picture on the GPU was laid at. */
+    private int tintedAt = -1;
     long lastUsedMs = System.currentTimeMillis();
     int chunkCount;
 
@@ -246,6 +250,7 @@ public final class MapTile {
     public int textureId(boolean allowUpload) {
         RenderSystem.assertOnRenderThread();
         if (!edge.ready()) allowUpload = false;
+        if (farStep > 0) return farTextureId(allowUpload);
         if (texture == null) {
             if (!allowUpload) return -1;
             texture = new DynamicTexture(image) {
@@ -272,6 +277,26 @@ public final class MapTile {
         return texture.getId();
     }
 
+    /** A far picture as {@link FarTint} lays it: what it keeps never goes to the GPU as it is. */
+    private int farTextureId(boolean allowUpload) {
+        int version = FarTint.version();
+        boolean stale = gpuDirty || tintedAt != version;
+        if (texture == null) {
+            if (!allowUpload) return -1;
+            // Its own pixels, which closing it frees: the kept picture is never uploaded.
+            texture = new DynamicTexture(MapTile.SIZE, MapTile.SIZE, false);
+            clampToEdge(texture);
+            stale = true;
+        }
+        if (stale && allowUpload) {
+            texture.bind();
+            FarTint.tinted(image, tx, tz, farStep).upload(0, 0, 0, false);
+            tintedAt = version;
+            gpuDirty = false;
+        }
+        return texture.getId();
+    }
+
     /** Whether {@link net.tapacywka.teyvatcartographia.render.EdgeShader} draws this picture's outline, from {@link #edgeFieldId}. */
     public boolean edgeByShader() {
         return edge.byShader();
@@ -287,7 +312,7 @@ public final class MapTile {
     }
 
     public boolean needsUpload() {
-        return texture == null || gpuDirty;
+        return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
     }
 
     public void setFilter(boolean blur) {

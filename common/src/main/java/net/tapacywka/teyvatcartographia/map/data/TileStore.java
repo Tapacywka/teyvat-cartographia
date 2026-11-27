@@ -39,6 +39,8 @@ public final class TileStore {
     public final boolean cave;
     /** A level of the far land ({@link FarLand}): under the map, smoothed at every zoom, no shadow. */
     public final boolean far;
+    /** Of a far store: the blocks a pixel of its level stands for (its pictures go to the GPU through {@link FarTint}). */
+    int farStep;
     public final Path dir;
     private final ExecutorService io;
     private final long generation;
@@ -259,6 +261,7 @@ public final class TileStore {
                 return 0;
             }
             t = new MapTile(tx, tz);
+            t.farStep = farStep;
             tiles.put(key, t);
             edges.newRegion(t);
         }
@@ -335,6 +338,7 @@ public final class TileStore {
             } else if (tiles.containsKey(key)) {
                 t.release();
             } else {
+                t.farStep = farStep;
                 tiles.put(key, t);
                 t.touch();
                 version++;

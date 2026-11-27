@@ -1,13 +1,19 @@
 package net.tapacywka.teyvatcartographia.map.data;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
+import net.minecraft.world.level.levelgen.NoiseRouter;
 import net.minecraft.world.level.levelgen.NoiseSettings;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.tapacywka.teyvatcartographia.TeyvatCartographia;
@@ -38,6 +44,14 @@ final class FarLandSource {
     private static final float SOLID = 0.390625f;
 
     private final DensityFunction density, softDensity;
+    private final NoiseRouter router;
+    private final Climate.Sampler worldSampler;
+    private final BiomeSource biomes;
+    private final int topQuart;
+    /** The colours of the biomes asked so far, every {@link #BIOME_GRID} blocks (4 MB). */
+    private final Answers colours = new Answers(10, 9);
+    /** The biomes are asked every so many blocks: their shapes are far coarser than a pixel of the far land. */
+    static final int BIOME_GRID = 16;
     private final int below, above, higher;
     private final double blend;
     private final ThreadLocal<Scratch> scratch = ThreadLocal.withInitial(Scratch::new);
@@ -61,6 +75,8 @@ final class FarLandSource {
         final Place place = new Place();
         /** The thread's own copies of the densities ({@link Columns}), or the densities as they are. */
         final DensityFunction density, soft;
+        /** The thread's own way of asking the biomes, through the same copies. */
+        final Climate.Sampler sampler;
 
         Scratch() {
             Columns columns = new Columns();
@@ -77,6 +93,7 @@ final class FarLandSource {
             }
             density = d;
             soft = s;
+            sampler = sampler(columns);
         }
 
         @Override
@@ -229,28 +246,35 @@ final class FarLandSource {
      * so a thread never reads half of another's. 16 MB, for the life of the world.
      */
     private static final class Answers {
-        private static final int BITS_X = 11, BITS_Z = 10;
+        private final int bitsX, bitsZ;
         private static final VarHandle SLOT = MethodHandles.arrayElementVarHandle(long[].class);
         /** No place: its upper half is more than any place's rest (25 bits). */
         private static final long EMPTY = -1L;
-        private final long[] slots = new long[1 << BITS_X + BITS_Z];
+        private final long[] slots;
 
         Answers() {
+            this(11, 10);
+        }
+
+        Answers(int bitsX, int bitsZ) {
+            this.bitsX = bitsX;
+            this.bitsZ = bitsZ;
+            slots = new long[1 << bitsX + bitsZ];
             Arrays.fill(slots, EMPTY);
         }
 
         /** Whether a place has a slot: the rest of its coordinates must fit in 12 and 13 bits (the world border is far within). */
-        private static boolean fits(int gx, int gz) {
-            int hx = gx >> BITS_X, hz = gz >> BITS_Z;
+        private boolean fits(int gx, int gz) {
+            int hx = gx >> bitsX, hz = gz >> bitsZ;
             return hx >= -2048 && hx < 2048 && hz >= -4096 && hz < 4096;
         }
 
-        private static int index(int gx, int gz) {
-            return gx & (1 << BITS_X) - 1 | (gz & (1 << BITS_Z) - 1) << BITS_X;
+        private int index(int gx, int gz) {
+            return gx & (1 << bitsX) - 1 | (gz & (1 << bitsZ) - 1) << bitsX;
         }
 
-        private static long rest(int gx, int gz) {
-            return (gx >> BITS_X & 0xFFF | (gz >> BITS_Z & 0x1FFF) << 12) & 0xFFFFFFFFL;
+        private long rest(int gx, int gz) {
+            return (gx >> bitsX & 0xFFF | (gz >> bitsZ & 0x1FFF) << 12) & 0xFFFFFFFFL;
         }
 
         /** The answer at a place, NaN when it is not kept. */
@@ -265,6 +289,17 @@ final class FarLandSource {
         }
     }
 
+    /** A sampler of the biomes over this thread's copies of the climate's parts; the world's own where they cannot be copied. */
+    private Climate.Sampler sampler(Columns columns) {
+        NoiseRouter r = router;
+        DensityFunction[] parts = {r.temperature(), r.vegetation(), r.continents(), r.erosion(), r.depth(), r.ridges()};
+        for (int i = 0; i < parts.length; i++) {
+            parts[i] = copy(parts[i], columns);
+            if (parts[i] == null) return worldSampler;
+        }
+        return new Climate.Sampler(parts[0], parts[1], parts[2], parts[3], parts[4], parts[5], worldSampler.spawnTarget());
+    }
+
     /** For a dimension whose generator works from noise; null for others (a flat world, a mod's own generator). */
     static FarLandSource of(ServerLevel level) {
         ServerChunkCache cache = level.getChunkSource();
@@ -275,6 +310,11 @@ final class FarLandSource {
         NoiseGeneratorSettings noise = generator.generatorSettings().value();
         NoiseSettings whole = noise.noiseSettings().clampToHeightAccessor(level);
         int sea = noise.seaLevel(), cell = whole.getCellHeight();
+        router = random.router();
+        worldSampler = random.sampler();
+        biomes = generator.getBiomeSource();
+        // High over any land: the biomes of the surface, never a cave's (asked at the sea, inland they were caves).
+        topQuart = QuartPos.fromBlock(level.getMaxBuildHeight() - 1);
         density = random.router().finalDensity();
         softDensity = random.router().initialDensityWithoutJaggedness();
         // The top of the sea lies between the heights of two cell corners, which the game itself blends between.
@@ -287,6 +327,21 @@ final class FarLandSource {
     /** Places asked of the generator since it started. */
     long questions() {
         return asked.sum();
+    }
+
+    /**
+     * The colour of the land's biome at a place, 0xRRGGBB ({@link FarBiomeColour}): the biome of the surface every
+     * {@link #BIOME_GRID} blocks, each place asked once for every level.
+     */
+    int colour(double x, double z) {
+        int gx = (int) Math.floor(x / BIOME_GRID), gz = (int) Math.floor(z / BIOME_GRID);
+        float kept = colours.get(gx, gz);
+        if (!Float.isNaN(kept)) return Float.floatToRawIntBits(kept);
+        Holder<Biome> biome = biomes.getNoiseBiome(QuartPos.fromBlock(gx * BIOME_GRID + BIOME_GRID / 2), topQuart,
+                QuartPos.fromBlock(gz * BIOME_GRID + BIOME_GRID / 2), scratch.get().sampler);
+        int rgb = FarBiomeColour.of(biome);
+        colours.put(gx, gz, Float.intBitsToFloat(rgb)); // 24 bits: never a NaN
+        return rgb;
     }
 
     /** The mask of cell (x, z) of a level with pixels of {@code step} blocks ({@link FarLandRules#cell}). */

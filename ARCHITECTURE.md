@@ -41,8 +41,11 @@ of each class.
 Beside it, each handing finished work to the main thread: the cave layers (`CaveLayers` and `CaveScanner`, on the same
 workers, bands of 16 blocks while the player is underground), far away zooms (`LodStore`, thumbnails of regions read on
 the IO threads), the outline of the explored map (`EdgeQueue`, `TeyvatCartographia-Edges`), the land not explored yet worked
-out from the world's generator (`FarLand`, `TeyvatCartographia-FarLand-*`, off by default), the biome index of the map
-search (`BiomeIndex`, `TeyvatCartographia-Search`) and the import of Xaero's World Map (`XaeroImport`).
+out from the world's generator (`FarLand`, `TeyvatCartographia-FarLand-*`, off by default; its pictures keep land, coast
+and biome, and `FarTint` lays the veil, or the grey and coloured circles around the stones of Waystones of
+`compat/WaystoneLand`, on them on the way to the GPU), the wild waystones within an activated one's circle
+(`compat/WaystoneFinder`, `TeyvatCartographia-Waystones`, from Waystones' own rule and the generator's heights), the biome
+index of the map search (`BiomeIndex`, `TeyvatCartographia-Search`) and the import of Xaero's World Map (`XaeroImport`).
 
 ## Threads: who may touch what
 
@@ -51,7 +54,7 @@ search (`BiomeIndex`, `TeyvatCartographia-Search`) and the import of Xaero's Wor
 | Main (client tick, frames) | The level, the game's GUI and GPU, every map store, pins, navigation | |
 | `TeyvatCartographia-Shader` | Only the chunk copies and chunk objects it was given and its own arrays | `MapDataManager.results`, a queue the main thread drains |
 | `TeyvatCartographia-IO`, `-IO-Read` | Only the files of a map folder and the copies it was given | the store's `loaded` queue, read on the main thread |
-| `TeyvatCartographia-Edges`, `-FarLand-*`, `-Search` | Only their own data and pure rules | queues read by the main thread |
+| `TeyvatCartographia-Edges`, `-FarLand-*`, `-Waystones`, `-Search` | Only their own data and pure rules | queues read by the main thread |
 
 Pictures may be made on any of these threads, but only the main thread uploads them to the GPU or frees them there.
 Work that can grow on the main thread (the path search, laying out a long path) runs in slices of at most a millisecond
