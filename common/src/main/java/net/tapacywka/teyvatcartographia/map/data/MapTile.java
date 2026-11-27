@@ -62,6 +62,10 @@ public final class MapTile {
         lightDirty = true;
     });
     boolean diskDirty;
+    /** A picture of the far land: blocks a pixel stands for ({@link FarTint} lays it on the way to the GPU); 0 for the map. */
+    int farStep;
+    /** The {@link FarTint#version} the far picture on the GPU was laid at. */
+    private int tintedAt = -1;
     long lastUsedMs = System.currentTimeMillis();
     int chunkCount;
 
@@ -237,6 +241,7 @@ public final class MapTile {
     public Tex tex(boolean allowUpload) {
         RenderSystem.assertOnRenderThread();
         if (!edge.ready()) allowUpload = false;
+        if (farStep > 0) return farTex(allowUpload);
         if (texture == null) {
             if (!allowUpload) return null;
             texture = new GpuImage("Teyvat Cartographia region", edge.baked() ? edge.overKept(image) : image);
@@ -245,6 +250,22 @@ public final class MapTile {
         } else if (gpuDirty && allowUpload) {
             texture.upload(edge.baked() ? edge.overKept(image) : image);
             edge.uploadField();
+            gpuDirty = false;
+        }
+        return texture.tex(linear);
+    }
+
+    /** A far picture as {@link FarTint} lays it: what it keeps never goes to the GPU as it is. */
+    private Tex farTex(boolean allowUpload) {
+        int version = FarTint.version();
+        if (texture == null) {
+            if (!allowUpload) return null;
+            texture = new GpuImage("Teyvat Cartographia far land", FarTint.tinted(image, tx, tz, farStep));
+            tintedAt = version;
+            gpuDirty = false;
+        } else if ((gpuDirty || tintedAt != version) && allowUpload) {
+            texture.upload(FarTint.tinted(image, tx, tz, farStep));
+            tintedAt = version;
             gpuDirty = false;
         }
         return texture.tex(linear);
@@ -265,7 +286,7 @@ public final class MapTile {
     }
 
     public boolean needsUpload() {
-        return texture == null || gpuDirty;
+        return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
     }
 
     private boolean linear, lightLinear;

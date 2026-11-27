@@ -8,6 +8,7 @@ import net.tapacywka.teyvatcartographia.map.MapView;
 import net.tapacywka.teyvatcartographia.map.data.EdgeOnly;
 import net.tapacywka.teyvatcartographia.map.data.FarLand;
 import net.tapacywka.teyvatcartographia.map.data.FarLandRules;
+import net.tapacywka.teyvatcartographia.map.data.FarTint;
 import net.tapacywka.teyvatcartographia.map.data.LodStore;
 import net.tapacywka.teyvatcartographia.map.data.MapTile;
 import net.tapacywka.teyvatcartographia.map.data.TileStore;
@@ -153,7 +154,7 @@ public final class MapLayerRenderer {
 
     /** What changes when the far land at {@code view}'s zoom does (-1: none). */
     public static int farVersion(FarLand far, MapView view) {
-        return far == null ? -1 : far.store(farLevel(view)).version();
+        return far == null ? -1 : far.store(farLevel(view)).version() * 31 + FarTint.version();
     }
 
     /** Draws regions covering the screen rectangle (view must have rotation 0). */

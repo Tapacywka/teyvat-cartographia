@@ -1,6 +1,7 @@
 package net.tapacywka.teyvatcartographia.map.data;
 
 import net.tapacywka.teyvatcartographia.TeyvatCartographia;
+import net.tapacywka.teyvatcartographia.compat.WaystoneLand;
 import net.tapacywka.teyvatcartographia.config.MapConfig;
 import net.tapacywka.teyvatcartographia.map.MapView;
 import net.tapacywka.teyvatcartographia.map.WorldId;
@@ -387,10 +388,17 @@ public final class MapDataManager {
 
     private static final int SAVES_PER_TICK = 2;
 
-    /** The far land starts, works or stops with its setting (main thread, in a world). */
+    /**
+     * The far land starts, works or stops with its settings (main thread, in a world): everywhere with its own, around
+     * the stones of Waystones with theirs ({@link WaystoneLand}).
+     */
     private void updateFar(Minecraft mc, LocalPlayer player) {
         IntegratedServer server = mc.getSingleplayerServer();
-        if (server == null || !MapConfig.get(MapConfig.FAR_LAND)) {
+        boolean everywhere = MapConfig.get(MapConfig.FAR_LAND);
+        List<FarTint.Circle> circles = server == null ? List.of() : WaystoneLand.circles();
+        FarTint.set(circles, everywhere);
+        if (server != null) WaystoneLand.tick(server.overworld());
+        if (server == null || !everywhere && circles.isEmpty()) {
             closeFar();
             return;
         }
@@ -410,7 +418,7 @@ public final class MapDataManager {
                     Level.OVERWORLD, dimDir(Level.OVERWORLD).resolve("far"), io, reads, generation);
         }
         boolean here = active.dimension == far.dimension();
-        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here ? active : null);
+        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here ? active : null, everywhere, circles);
     }
 
     private void closeFar() {

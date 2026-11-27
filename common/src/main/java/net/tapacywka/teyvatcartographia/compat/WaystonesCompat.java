@@ -54,12 +54,16 @@ public final class WaystonesCompat {
 
     /**
      * The sub-section of Compatibility for Waystones (shown only with it): where the stones and the
-     * path to them show (the interactive pins).
+     * path to them show (the interactive pins), and the land around them ({@link WaystoneLand}).
      */
     public static void settings() {
+        String k = "teyvatcartographia.config.";
         TeyvatConfigScreen.compatPart("compat_waystones", ModCompat::waystones, t -> {
             TeyvatConfigScreen.pinRow(t, MapConfig.PinKind.INTERACTIVE);
             TeyvatConfigScreen.pathRow(t, MapConfig.PinKind.INTERACTIVE);
+            // The land around the stones, and how far: the radius does nothing while the land is off.
+            t.toggle(k + "compat.waystones_land", MapConfig.WAYSTONE_LAND);
+            t.choice(k + "compat.waystones_land_radius", MapConfig.WAYSTONE_LAND_RADIUS, c -> c.activeWhen(MapConfig.WAYSTONE_LAND::get));
         });
     }
 
@@ -84,6 +88,13 @@ public final class WaystonesCompat {
     private static final Map<UUID, Stone> ACTIVE = new LinkedHashMap<>();
     /** The Waystones type of each activated stone (a list from the server replaces those of its type). */
     private static final Map<UUID, String> ACTIVE_TYPE = new HashMap<>();
+    /**
+     * Stones not seen yet that the rules say are there ({@link WaystoneFinder}: the wild waystones)
+     * within the circles of activated ones, per dimension by their place; for this visit only, never saved.
+     */
+    private static final Map<ResourceKey<Level>, Map<Long, Stone>> FOUND = new HashMap<>();
+    /** Places of stones found by the rules whose chunk came in without them: not found again. */
+    private static final Set<Long> DISPROVED = new HashSet<>();
 
     private static String worldId;
     private static Path file;
@@ -149,7 +160,7 @@ public final class WaystonesCompat {
      * The points of one dimension: every activated stone there, then every stone seen but not activated (none at the
      * place of an activated one).
      */
-    static List<Marker> markers(ResourceKey<Level> dimension, Map<Long, Stone> seen, Iterable<Stone> active,
+    static List<Marker> markers(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found, Iterable<Stone> active,
                                 Function<Stone, String> nameOf) {
         List<Marker> out = new ArrayList<>();
         Set<Long> activePlaces = new HashSet<>();
@@ -164,9 +175,47 @@ public final class WaystonesCompat {
                 out.add(marker(s, nameOf.apply(s), true));
             }
         }
+        for (Stone s : shownFound(dimension, seen, found, active)) out.add(marker(s, nameOf.apply(s), true));
         // A stable order: the minimap and the map compare lists to know when to redraw.
         out.sort(Comparator.comparingLong((Marker m) -> BlockPos.asLong(m.x, m.y, m.z)));
         return out;
+    }
+
+    /**
+     * The stones found by the rules that show: none within {@link WaystoneLandRules#SAME} blocks of a stone seen or
+     * activated (the same one, the rules' place a little off).
+     */
+    static List<Stone> shownFound(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found, Iterable<Stone> active) {
+        if (found == null || found.isEmpty()) return List.of();
+        List<BlockPos> known = new ArrayList<>();
+        if (seen != null) for (Stone s : seen.values()) known.add(s.pos());
+        for (Stone s : active) if (s.dimension() == dimension) known.add(s.pos());
+        List<Stone> out = new ArrayList<>();
+        for (Stone s : found.values()) if (!WaystoneLandRules.nearAny(s.pos(), known)) out.add(s);
+        return out;
+    }
+
+    /**
+     * The places of the stones of a dimension for the land around them ({@link WaystoneLand}): {@code active} gets the
+     * activated ones, {@code others} those seen or found by the rules.
+     */
+    public static void places(ResourceKey<Level> dimension, List<BlockPos> active, List<BlockPos> others) {
+        Map<Long, Stone> seen = SEEN.get(dimension);
+        for (Stone s : ACTIVE.values()) if (s.dimension() == dimension) active.add(s.pos());
+        if (seen != null) for (Stone s : seen.values()) others.add(s.pos());
+        for (Stone s : shownFound(dimension, seen, FOUND.get(dimension), ACTIVE.values())) others.add(s.pos());
+    }
+
+    /** Stones the rules found ({@link WaystoneFinder}): kept unless their chunk already came in without them. */
+    static void found(ResourceKey<Level> dimension, List<Stone> stones) {
+        Map<Long, Stone> into = FOUND.computeIfAbsent(dimension, d -> new HashMap<>());
+        boolean added = false;
+        for (Stone s : stones) {
+            if (DISPROVED.contains(s.key()) || into.containsKey(s.key())) continue;
+            into.put(s.key(), s);
+            added = true;
+        }
+        if (added) version++;
     }
 
     static MarkerType typeOf(Stone s) {
@@ -189,14 +238,16 @@ public final class WaystonesCompat {
 
     /** The points of the stones in a dimension (empty without Waystones). */
     public static List<Marker> forDimension(ResourceKey<Level> dimension) {
-        if (!loaded() || (SEEN.isEmpty() && ACTIVE.isEmpty())) return List.of();
-        return markers(dimension, SEEN.get(dimension), ACTIVE.values(), WaystonesCompat::nameOf);
+        if (!loaded() || (SEEN.isEmpty() && ACTIVE.isEmpty() && FOUND.isEmpty())) return List.of();
+        // The stones found by the rules belong to the land around the stones: with it off they do not show.
+        return markers(dimension, SEEN.get(dimension), WaystoneLand.on() ? FOUND.get(dimension) : null, ACTIVE.values(), WaystonesCompat::nameOf);
     }
 
     /** The points of the stones of every known dimension (for the map search). */
     public static List<Marker> everywhere() {
         if (!loaded()) return List.of();
         Set<ResourceKey<Level>> dims = new LinkedHashSet<>(SEEN.keySet());
+        dims.addAll(FOUND.keySet());
         for (Stone s : ACTIVE.values()) dims.add(s.dimension());
         List<Marker> out = new ArrayList<>();
         for (ResourceKey<Level> d : dims) out.addAll(forDimension(d));
@@ -224,6 +275,7 @@ public final class WaystonesCompat {
         }
         Map<Long, Stone> before = SEEN.getOrDefault(dimension, Map.of());
         int cx = chunk.getPos().x(), cz = chunk.getPos().z();
+        dropFound(dimension, cx, cz);
         boolean hadAny = before.values().stream().anyMatch(s -> (s.pos().getX() >> 4) == cx && (s.pos().getZ() >> 4) == cz);
         if (found.isEmpty() && !hadAny) return;
         Map<Long, Stone> after = replaceChunk(before, cx, cz, found);
@@ -231,6 +283,18 @@ public final class WaystonesCompat {
         SEEN.put(dimension, after);
         dirty = true;
         version++;
+    }
+
+    /** A chunk came in: the stones the rules found in it were right or wrong, now it shows what is there. */
+    private static void dropFound(ResourceKey<Level> dimension, int cx, int cz) {
+        Map<Long, Stone> found = FOUND.get(dimension);
+        if (found == null) return;
+        boolean any = found.values().removeIf(s -> {
+            boolean in = (s.pos().getX() >> 4) == cx && (s.pos().getZ() >> 4) == cz;
+            if (in) DISPROVED.add(s.key());
+            return in;
+        });
+        if (any) version++;
     }
 
     /** A list of stones of one Waystones type from the server: it replaces every activated stone of that type. */
@@ -275,6 +339,8 @@ public final class WaystonesCompat {
     /** For the unit tests: forget everything, see a stone, and the points of a dimension. */
     static void clearForTest() {
         SEEN.clear();
+        FOUND.clear();
+        DISPROVED.clear();
         ACTIVE.clear();
         ACTIVE_TYPE.clear();
     }
@@ -283,8 +349,14 @@ public final class WaystonesCompat {
         SEEN.computeIfAbsent(s.dimension(), d -> new HashMap<>()).put(s.key(), s);
     }
 
+    /** For the in-game tests: the stone at a place counted as activated, as Waystones would tell it. */
+    public static void activateForTest(BlockPos pos) {
+        UUID id = UUID.nameUUIDFromBytes(("test:" + pos.asLong()).getBytes(StandardCharsets.UTF_8));
+        updateReceived(id, "waystones:waystone", new Stone(Level.OVERWORLD, pos.immutable(), Kind.WAYSTONE, false, id, "Test"));
+    }
+
     static List<Marker> markersForTest(ResourceKey<Level> dimension) {
-        return markers(dimension, SEEN.get(dimension), ACTIVE.values(), s -> "stone");
+        return markers(dimension, SEEN.get(dimension), FOUND.get(dimension), ACTIVE.values(), s -> "stone");
     }
 
     /** Every client tick: the world's file read on a new world, written now and then while stones were seen. */
@@ -295,6 +367,9 @@ public final class WaystonesCompat {
         if (!Objects.equals(world, worldId)) {
             save();
             SEEN.clear();
+            FOUND.clear();
+            DISPROVED.clear();
+            WaystoneFinder.forget();
             worldId = world;
             file = world == null || worldDir == null ? null : worldDir.resolve("waystones.json");
             load();
@@ -310,6 +385,9 @@ public final class WaystonesCompat {
         save();
         ACTIVE.clear();
         ACTIVE_TYPE.clear();
+        FOUND.clear();
+        DISPROVED.clear();
+        WaystoneFinder.forget();
         version++;
     }
 

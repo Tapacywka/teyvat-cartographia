@@ -28,6 +28,10 @@ final class FarLandSource {
      */
     private volatile Answers answers;
     private final LongAdder asked = new LongAdder();
+    /** The colours of the biomes asked so far, every {@link #BIOME_GRID} blocks (4 MB). */
+    private final Answers colours = new Answers(10, 9);
+    /** The biomes are asked every so many blocks: their shapes are far coarser than a pixel of the far land. */
+    static final int BIOME_GRID = 16;
 
     /** What a thread keeps between cells, and its way of asking. */
     private final class Scratch implements FarLandRules.Grid {
@@ -65,28 +69,35 @@ final class FarLandSource {
      * so a thread never reads half of another's. 16 MB, for the life of the world.
      */
     private static final class Answers {
-        private static final int BITS_X = 11, BITS_Z = 10;
+        private final int bitsX, bitsZ;
         private static final VarHandle SLOT = MethodHandles.arrayElementVarHandle(long[].class);
         /** No place: its upper half is more than any place's rest (25 bits). */
         private static final long EMPTY = -1L;
-        private final long[] slots = new long[1 << BITS_X + BITS_Z];
+        private final long[] slots;
 
         Answers() {
+            this(11, 10);
+        }
+
+        Answers(int bitsX, int bitsZ) {
+            this.bitsX = bitsX;
+            this.bitsZ = bitsZ;
+            slots = new long[1 << bitsX + bitsZ];
             Arrays.fill(slots, EMPTY);
         }
 
         /** Whether a place has a slot: the rest of its coordinates must fit in 12 and 13 bits (the world border is far within). */
-        private static boolean fits(int gx, int gz) {
-            int hx = gx >> BITS_X, hz = gz >> BITS_Z;
+        private boolean fits(int gx, int gz) {
+            int hx = gx >> bitsX, hz = gz >> bitsZ;
             return hx >= -2048 && hx < 2048 && hz >= -4096 && hz < 4096;
         }
 
-        private static int index(int gx, int gz) {
-            return gx & (1 << BITS_X) - 1 | (gz & (1 << BITS_Z) - 1) << BITS_X;
+        private int index(int gx, int gz) {
+            return gx & (1 << bitsX) - 1 | (gz & (1 << bitsZ) - 1) << bitsX;
         }
 
-        private static long rest(int gx, int gz) {
-            return (gx >> BITS_X & 0xFFF | (gz >> BITS_Z & 0x1FFF) << 12) & 0xFFFFFFFFL;
+        private long rest(int gx, int gz) {
+            return (gx >> bitsX & 0xFFF | (gz >> bitsZ & 0x1FFF) << 12) & 0xFFFFFFFFL;
         }
 
         /** The answer at a place, NaN when it is not kept. */
@@ -114,6 +125,19 @@ final class FarLandSource {
     /** Places asked of the generator since it started. */
     long questions() {
         return asked.sum();
+    }
+
+    /**
+     * The colour of the land's biome at a place, 0xRRGGBB ({@link FarBiomeColour}): the biome of the surface every
+     * {@link #BIOME_GRID} blocks, each place asked once for every level.
+     */
+    int colour(double x, double z) {
+        int gx = (int) Math.floor(x / BIOME_GRID), gz = (int) Math.floor(z / BIOME_GRID);
+        float kept = colours.get(gx, gz);
+        if (!Float.isNaN(kept)) return Float.floatToRawIntBits(kept);
+        int rgb = FarBiomeColour.of(scratch.get().asker.biome(gx * BIOME_GRID + BIOME_GRID / 2, gz * BIOME_GRID + BIOME_GRID / 2));
+        colours.put(gx, gz, Float.intBitsToFloat(rgb)); // 24 bits: never a NaN
+        return rgb;
     }
 
     /** The mask of cell (x, z) of a level with pixels of {@code step} blocks ({@link FarLandRules#cell}). */

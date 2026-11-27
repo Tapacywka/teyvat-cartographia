@@ -33,10 +33,10 @@ import java.util.stream.Stream;
  */
 public final class FarLand {
     /**
-     * The far land's own format, in {@code far/format.txt}: 2 (every level drawn from the same answers,
-     * no level of every column); pictures of an older one are deleted once, as they no longer match.
+     * The far land's own format, in {@code far/format.txt}: 3 (each pixel of land keeps its biome's colour, {@link
+     * FarLandRules#kept}); pictures of an older one are deleted once, as they no longer match.
      */
-    private static final int FORMAT = 2;
+    private static final int FORMAT = 3;
     /** Jobs kept waiting: filled up again under the low mark, cleared when the view moves. */
     private static final int JOBS_LOW = 96, JOBS_FULL = 384;
     /** Finished cells waiting for the game's thread: the threads wait over this. */
@@ -122,9 +122,14 @@ public final class FarLand {
     private volatile Throwable failure;
 
     private Scan scan;
-    private int homeLevel;
+    /** What is worked out with the map closed, one after the other: the levels around the player, then each circle's. */
+    private final List<Scan> plan = new ArrayList<>();
+    private int planned;
     private double homeX = Double.NaN, homeZ;
     private int homeRadius;
+    /** The veil everywhere (the far land's setting), or only the circles around the stones of Waystones ({@link FarTint}). */
+    private boolean everywhere = true;
+    private List<FarTint.Circle> areas = List.of();
     private int wantLevel = -1, wantX0, wantZ0, wantX1, wantZ1;
     private boolean wantChanged;
     private int ticks, lookAgain;
@@ -139,6 +144,7 @@ public final class FarLand {
         io.execute(() -> dropOutdated(dir));
         for (int i = 0; i < stores.length; i++) {
             stores[i] = new TileStore(dimension, dir.resolve("s" + FarLandRules.STEPS[i]), io, reads, generation, false, true);
+            stores[i].farStep = FarLandRules.STEPS[i];
             queued.add(new LongOpenHashSet());
         }
         int count = Math.max(1, Math.min(6, Runtime.getRuntime().availableProcessors() / 2 - 1));
@@ -219,7 +225,12 @@ public final class FarLand {
      * One tick: finished cells written in, the jobs filled up. {@code open}: the world map is open; {@code here}: the
      * player is in this dimension, at (px, pz); {@code explored}: the map of what they explored, or null.
      */
-    void tick(boolean open, boolean here, double px, double pz, TileStore explored) {
+    void tick(boolean open, boolean here, double px, double pz, TileStore explored, boolean everywhere, List<FarTint.Circle> areas) {
+        if (everywhere != this.everywhere || !areas.equals(this.areas)) {
+            this.everywhere = everywhere;
+            this.areas = List.copyOf(areas);
+            restart = true; // looked at anew: other cells are wanted now
+        }
         for (TileStore s : stores) s.drainLoaded();
         mapOpen = open;
         threadsNow = open ? threads.size() : 1;
@@ -265,7 +276,8 @@ public final class FarLand {
             scan = null;
             dropJobs();
         }
-        if (!here) {
+        boolean home = here && everywhere;
+        if (!home && areas.isEmpty()) {
             if (scan != null) dropJobs();
             scan = null;
             homeX = Double.NaN;
@@ -276,13 +288,24 @@ public final class FarLand {
             homeX = px;
             homeZ = pz;
             homeRadius = radius;
-            homeLevel = 0;
-            scan = homeScan();
+            plan.clear();
+            if (home) {
+                for (int level = 0; level < stores.length; level++) plan.add(new Scan(level, px, pz, FarLandRules.homeRadius(level, radius)));
+            }
+            // The circles around the stones, the nearest first, each at every level (the coarser ones show farther out).
+            List<FarTint.Circle> byDistance = new ArrayList<>(areas);
+            byDistance.sort(Comparator.comparingDouble(c -> Math.hypot(c.x() - px, c.z() - pz)));
+            for (FarTint.Circle c : byDistance) {
+                for (int level = 0; level < stores.length; level++) plan.add(new Scan(level, c.x(), c.z(), c.radius() + FarTint.FADE));
+            }
+            planned = 0;
+            scan = plan.get(0);
         }
     }
 
-    private Scan homeScan() {
-        return new Scan(homeLevel, homeX, homeZ, FarLandRules.homeRadius(homeLevel, homeRadius));
+    /** Whether a cell of a level is wanted at all: everywhere with the veil, else within a circle around a stone. */
+    private boolean wanted(int level, int x, int z) {
+        return everywhere || FarTint.cellIn(areas, x, z, FarLandRules.STEPS[level]);
     }
 
     private void dropJobs() {
@@ -298,16 +321,15 @@ public final class FarLand {
         for (int checks = 0; checks < CHECKS_PER_TICK && jobs.size() < JOBS_FULL; checks++) {
             if (!scan.spiral.next()) {
                 if (scan.again) lookAgain = TICKS_LOOK_AGAIN;
-                if (scan.radius >= 0 && homeLevel + 1 < stores.length) {
-                    homeLevel++;
-                    scan = homeScan();
+                if (scan.radius >= 0 && planned + 1 < plan.size()) {
+                    scan = plan.get(++planned);
                     return;
                 }
                 scan = null;
                 return;
             }
             int x = scan.spiral.x(), z = scan.spiral.z();
-            if (scan.covers(x, z)) consider(scan, x, z, explored);
+            if (scan.covers(x, z) && wanted(scan.level, x, z)) consider(scan, x, z, explored);
         }
     }
 
@@ -386,7 +408,7 @@ public final class FarLand {
     private ChunkShader.Result picture(Job j) {
         int step = FarLandRules.STEPS[j.level];
         long[] own = mask(j.level, j.x, j.z);
-        return FarLandRules.shade(j.x, j.z, step, own, mask(j.level, j.x, j.z - 1), mask(j.level, j.x, j.z + 1), mask(j.level, j.x - 1, j.z), mask(j.level, j.x + 1, j.z), bounds);
+        return FarLandRules.shade(j.x, j.z, step, own, mask(j.level, j.x, j.z - 1), mask(j.level, j.x, j.z + 1), mask(j.level, j.x - 1, j.z), mask(j.level, j.x + 1, j.z), bounds, source::colour);
     }
 
     /** A cell's mask: each cell is worked out once, for its own picture and for the coast of those beside it. */

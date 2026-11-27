@@ -1,10 +1,15 @@
 package net.tapacywka.teyvatcartographia.version;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.KeyDispatchDataCodec;
 import net.minecraft.util.Mth;
 import net.minecraft.util.StringRepresentable;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.DensityFunctions;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
@@ -29,6 +34,9 @@ public final class FarNoise {
     private static final float SURFACE_SCALE = 1 / 8f;
 
     private final DensityFunction density, surface;
+    private final BiomeSource biomes;
+    private final Climate.Sampler sampler;
+    private final int topQuart;
     private final int sea, below, above, higher;
     private final double blend;
     /**
@@ -50,6 +58,10 @@ public final class FarNoise {
         NoiseSettings whole = noise.noiseSettings().clampToHeightAccessor(level);
         sea = noise.seaLevel();
         int cell = whole.getCellHeight();
+        biomes = generator.getBiomeSource();
+        sampler = random.sampler();
+        // High over any land: the biomes of the surface, never a cave's (asked at the sea, inland they were caves).
+        topQuart = QuartPos.fromBlock(level.getMaxY());
         density = random.router().finalDensity();
         surface = random.router().preliminarySurfaceLevel();
         // The top of the sea lies between the heights of two cell corners, which the game itself blends between.
@@ -57,6 +69,11 @@ public final class FarNoise {
         above = below + cell;
         higher = above + cell;
         blend = (sea - 1 - below) / (double) cell;
+    }
+
+    /** The biome of the surface at a place, any thread (the world's own sampler, as its generation asks it). */
+    public Holder<Biome> biome(int x, int z) {
+        return biomes.getNoiseBiome(QuartPos.fromBlock(x), topQuart, QuartPos.fromBlock(z), sampler);
     }
 
     /** A new way of asking, for one thread. */
@@ -99,6 +116,11 @@ public final class FarNoise {
         }
 
         /** The density at the top of the sea. */
+        /** The biome of the surface at a place. */
+        public Holder<Biome> biome(int x, int z) {
+            return FarNoise.this.biome(x, z);
+        }
+
         public float atSea(int x, int z) {
             double low = at(density, x, below, z), high = at(density, x, above, z);
             return (float) (low + (high - low) * blend);

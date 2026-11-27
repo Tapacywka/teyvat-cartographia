@@ -1,8 +1,13 @@
 package net.tapacywka.teyvatcartographia.version;
 
+import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
 import net.minecraft.server.level.ServerChunkCache;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.BiomeSource;
+import net.minecraft.world.level.biome.BiomeResolver;
 import net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator;
 import net.minecraft.world.level.levelgen.NoiseGeneratorSettings;
 import net.minecraft.world.level.levelgen.RandomState;
@@ -23,14 +28,21 @@ public final class FarNoise {
 
     private final DensitySampler density, surface;
     private final int sea;
+    private final BiomeSource biomes;
+    private final RandomState random;
+    private final int topQuart;
 
     /** For a dimension whose generator works from noise; null for others (a flat world, a mod's own generator). */
     public static FarNoise of(ServerLevel level) {
         ServerChunkCache cache = level.getChunkSource();
-        return cache.getGenerator() instanceof NoiseBasedChunkGenerator generator ? new FarNoise(generator, cache.randomState()) : null;
+        return cache.getGenerator() instanceof NoiseBasedChunkGenerator generator ? new FarNoise(generator, cache.randomState(), level) : null;
     }
 
-    private FarNoise(NoiseBasedChunkGenerator generator, RandomState random) {
+    private FarNoise(NoiseBasedChunkGenerator generator, RandomState random, ServerLevel level) {
+        biomes = generator.getBiomeSource();
+        this.random = random;
+        // High over any land: the biomes of the surface, never a cave's (asked at the sea, inland they were caves).
+        topQuart = QuartPos.fromBlock(level.getMaxY());
         NoiseGeneratorSettings noise = generator.generatorSettings().value();
         sea = noise.seaLevel();
         density = random.getSampler(noise.noiseRouter().finalDensity());
@@ -48,6 +60,8 @@ public final class FarNoise {
      */
     public final class Asker {
         private final SamplerContext context = SamplerContext.builder().enableCaches().build();
+        /** The biomes through the same context: its caches serve the climate as they serve the densities. */
+        private final BiomeResolver biomeResolver = biomes.createResolver(random.createClimateSampler(context));
 
         private Asker() {}
 
@@ -55,6 +69,11 @@ public final class FarNoise {
         public float surfaceOverSea(int x, int z) {
             if (surface == null) return 0;
             return (Mth.floor(surface.sampleValue(context, x, 0, z)) - (sea - 1)) * SURFACE_SCALE;
+        }
+
+        /** The biome of the surface at a place. */
+        public Holder<Biome> biome(int x, int z) {
+            return biomeResolver.getNoiseBiome(QuartPos.fromBlock(x), topQuart, QuartPos.fromBlock(z));
         }
 
         /** The density at the top of the sea. */

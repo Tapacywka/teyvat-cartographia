@@ -51,7 +51,7 @@ class WaystonesCompatTest {
     }
 
     private static List<Marker> markers(Map<Long, WaystonesCompat.Stone> seen, List<WaystonesCompat.Stone> active) {
-        return WaystonesCompat.markers(Level.OVERWORLD, seen, active, s -> s.name() == null ? "unnamed" : s.name());
+        return WaystonesCompat.markers(Level.OVERWORLD, seen, null, active, s -> s.name() == null ? "unnamed" : s.name());
     }
 
     @Test
