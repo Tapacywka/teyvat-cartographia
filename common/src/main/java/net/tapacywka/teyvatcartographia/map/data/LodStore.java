@@ -99,6 +99,9 @@ public final class LodStore {
         /** Bit per cell (region) still waiting for its thumbnail. */
         int pending;
         long lastUsedMs = System.currentTimeMillis();
+        /** Blocks a pixel of its store's pictures, for the far land's tiles ({@link MapTile#farStep}); 0 otherwise. */
+        int farStep;
+        private int tintedAt = -1;
 
         LodTile(int lx, int lz) {
             this.lx = lx;
@@ -120,13 +123,14 @@ public final class LodStore {
         }
 
         public boolean needsUpload() {
-            return texture == null || gpuDirty;
+            return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
         }
 
         /** The GL texture id (linear filtering), uploading pending changes if {@code allowUpload}; -1 if not available yet. */
         public int textureId(boolean allowUpload) {
             RenderSystem.assertOnRenderThread();
             if (!edge.ready()) allowUpload = false;
+            if (farStep > 0) return farTextureId(allowUpload);
             if (texture == null) {
                 if (!allowUpload) return -1;
                 texture = new DynamicTexture(image) {
@@ -148,6 +152,29 @@ public final class LodStore {
                     texture.upload();
                 }
                 edge.uploadField();
+                gpuDirty = false;
+            }
+            return texture.getId();
+        }
+
+        /**
+         * A small copy of the far land as {@link FarTint} lays it: its averaged pixels never go to the GPU as they are
+         * (they keep the biomes' colours everywhere). A pixel stands for {@link #REGIONS} of its store's.
+         */
+        private int farTextureId(boolean allowUpload) {
+            int version = FarTint.version();
+            boolean stale = gpuDirty || tintedAt != version;
+            if (texture == null) {
+                if (!allowUpload) return -1;
+                texture = new DynamicTexture(MapTile.SIZE, MapTile.SIZE, false); // its own pixels, freed when closed
+                texture.setFilter(true, false);
+                MapTile.clampToEdge(texture);
+                stale = true;
+            }
+            if (stale && allowUpload) {
+                texture.bind();
+                FarTint.tintedAverage(image, lx, lz, farStep * REGIONS).upload(0, 0, 0, false);
+                tintedAt = version;
                 gpuDirty = false;
             }
             return texture.getId();
@@ -193,6 +220,7 @@ public final class LodStore {
         LodTile t = tiles.get(key);
         if (t == null) {
             t = new LodTile(lx, lz);
+            t.farStep = store.farStep;
             tiles.put(key, t);
             if (store.outlines()) {
                 t.edge.waitForFirst();

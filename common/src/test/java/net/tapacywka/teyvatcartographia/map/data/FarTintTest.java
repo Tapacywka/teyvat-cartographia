@@ -62,6 +62,20 @@ class FarTintTest {
         assertFalse(FarTint.reaches(one.get(0), 600, 600, 64));
     }
 
+    /** The far out small copies average the kept pixels: never their biomes' colours outside the circles. */
+    @Test
+    void anAveragedPixelShowsAsLandAtItsShare() {
+        int full = 255 << 24 | LAND & 0xFFFFFF, half = 128 << 24 | LAND & 0xFFFFFF;
+        assertEquals(0, FarTint.averagePixel(full, 0, 0, false), "outside every circle, no veil: nothing");
+        assertEquals(FarLandRules.LAND_ABGR, FarTint.averagePixel(full, 0, 0, true), "the veil, not green");
+        assertEquals(FarTint.GREY_LAND, FarTint.averagePixel(full, 0, 1, false));
+        assertEquals(FarTint.pixel(LAND, 1, 0, false), FarTint.averagePixel(full, 1, 0, false), "in colour inside an activated stone's circle");
+        int greyHalf = FarTint.averagePixel(half, 0, 1, false);
+        assertEquals(FarTint.GREY_LAND & 0xFFFFFF, greyHalf & 0xFFFFFF);
+        assertEquals(Math.round((FarTint.GREY_LAND >>> 24) * 128 / 255f), greyHalf >>> 24, "half land: half as opaque");
+        assertEquals(0, FarTint.averagePixel(0, 1, 1, true), "all water");
+    }
+
     @Test
     void theBiomesKeepTheirKindOfColour() {
         assertEquals(FarBiomeColour.SNOW, FarBiomeColour.colour(FarBiomeColour.Kind.SNOW, 0, 0));
