@@ -87,6 +87,27 @@ public final class FarTint {
      * shared by every picture (render thread): its upload follows at once.
      */
     static NativeImage tinted(NativeImage kept, int tx, int tz, int step) {
+        return tinted(kept, tx, tz, step, false);
+    }
+
+    /**
+     * As {@link #tinted(NativeImage, int, int, int)} for a small copy of the far land ({@link LodStore}), whose pixels
+     * are averages of the kept ones: the alpha the share of land, the colour the biomes' mean. Laid as land (the coast
+     * is lost that far out) at that share of its opacity.
+     */
+    static NativeImage tintedAverage(NativeImage averaged, int lx, int lz, int step) {
+        return tinted(averaged, lx, lz, step, true);
+    }
+
+    /** A pixel of a small copy as it shows: {@code avg} its averaged kept pixel (see {@link #tintedAverage}). */
+    static int averagePixel(int avg, float colour, float grey, boolean veil) {
+        int share = avg >>> 24;
+        if (share == 0) return 0;
+        int land = pixel(FarLandRules.KEPT_LAND << 24 | avg & 0xFFFFFF, colour, grey, veil);
+        return Math.round((land >>> 24) * share / 255f) << 24 | land & 0xFFFFFF;
+    }
+
+    private static NativeImage tinted(NativeImage kept, int tx, int tz, int step, boolean averaged) {
         if (shared == null) shared = new NativeImage(MapTile.SIZE, MapTile.SIZE, false);
         List<Circle> all = circles;
         boolean everywhere = veil;
@@ -108,7 +129,7 @@ public final class FarTint {
                     if (c.active()) colour = Math.max(colour, w);
                     else grey = Math.max(grey, w);
                 }
-                shared.setPixelABGR(x, z, pixel(k, colour, grey, everywhere));
+                shared.setPixelABGR(x, z, averaged ? averagePixel(k, colour, grey, everywhere) : pixel(k, colour, grey, everywhere));
             }
         }
         return shared;
