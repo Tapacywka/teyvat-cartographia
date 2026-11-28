@@ -103,6 +103,9 @@ public final class LodStore {
         /** Blocks a pixel of its store's pictures, for the far land's tiles ({@link MapTile#farStep}); 0 otherwise. */
         int farStep;
         private int tintedAt = -1;
+        /** Of the Overworld's map ({@link TileStore#revealable}), and the {@link RevealMask#version} it went to the GPU at. */
+        boolean revealable;
+        private int maskedAt = -1;
 
         LodTile(int lx, int lz) {
             this.lx = lx;
@@ -124,7 +127,7 @@ public final class LodStore {
         }
 
         public boolean needsUpload() {
-            return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
+            return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version() || farStep == 0 && maskStale();
         }
 
         /** The texture (smoothed), uploading pending changes if {@code allowUpload}; null if not available yet. */
@@ -134,15 +137,27 @@ public final class LodStore {
             if (farStep > 0) return farTex(allowUpload);
             if (texture == null) {
                 if (!allowUpload) return null;
-                texture = new GpuImage("Teyvat Cartographia LOD", edge.baked() ? edge.over(image) : image);
+                texture = new GpuImage("Teyvat Cartographia LOD", shown());
                 edge.uploadField();
                 gpuDirty = false;
-            } else if (gpuDirty && allowUpload) {
-                texture.upload(edge.baked() ? edge.over(image) : image);
+                maskedAt = RevealMask.version();
+            } else if ((gpuDirty || maskStale()) && allowUpload) {
+                texture.upload(shown());
                 edge.uploadField();
                 gpuDirty = false;
+                maskedAt = RevealMask.version();
             }
             return texture.tex(true);
+        }
+
+        /** The picture as it goes to the GPU: with its baked outline, and masked around the stones ({@link RevealMask}). */
+        private NativeImage shown() {
+            NativeImage picture = edge.baked() ? edge.over(image) : image;
+            return revealable && RevealMask.on() ? RevealMask.masked(picture, blockX0(), blockZ0(), REGIONS) : picture;
+        }
+
+        private boolean maskStale() {
+            return revealable && maskedAt != RevealMask.version();
         }
 
         /**
@@ -205,6 +220,7 @@ public final class LodStore {
         if (t == null) {
             t = new LodTile(lx, lz);
             t.farStep = store.farStep;
+            t.revealable = store.revealable;
             tiles.put(key, t);
             if (store.outlines()) {
                 t.edge.waitForFirst();

@@ -313,9 +313,11 @@
   "teyvatcartographia.xaero_import.stop": "Остановить",
   "teyvatcartographia.config.subsection.compat_waystones": "Waystones",
   "teyvatcartographia.config.compat.waystones_land": "Земли вокруг камней",
-  "teyvatcartographia.config.compat.waystones_land.tooltip": "В одиночной игре, в Верхнем мире: серые очертания суши вокруг неактивного камня, цвета биомов вокруг активного и камни в его круге.",
+  "teyvatcartographia.config.compat.waystones_land.tooltip": "В одиночной игре, в Верхнем мире: серые очертания острова, где стоит неактивный камень, цвета биомов острова после активации и камни рядом.",
   "teyvatcartographia.config.compat.waystones_land_radius": "Радиус земель",
-  "teyvatcartographia.config.compat.waystones_land_radius.tooltip": "Как далеко вокруг каждого камня видна суша.",
+  "teyvatcartographia.config.compat.waystones_land_radius.tooltip": "Как далеко вокруг активного камня находятся следующие камни. Его остров виден вдвое дальше.",
+  "teyvatcartographia.config.compat.waystones_map_only": "Карта только у камней",
+  "teyvatcartographia.config.compat.waystones_map_only.tooltip": "Вместе с «Землями вокруг камней»: исследованная карта видна только на островах активных камней (на сервере в кругах), остальное под Туманом Войны.",
 
   "teyvatcartographia.config.value.top_left": "Слева сверху",
   "teyvatcartographia.config.value.top_right": "Справа сверху",

@@ -12,10 +12,13 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingDeque;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -135,6 +138,10 @@ public final class FarLand {
     private int ticks, lookAgain;
     /** A scan met regions still loading: it is made again. */
     private boolean restart;
+    /** The islands of the stones of Waystones ({@link Island}), by place and reach: each worked out once, on its own thread. */
+    private final ConcurrentHashMap<String, Island> islands = new ConcurrentHashMap<>();
+    private final Set<String> islandsAsked = new HashSet<>();
+    private ExecutorService islandThread;
 
     FarLand(FarLandSource source, FarLandRules.Bounds bounds, ResourceKey<Level> dimension, Path dir, ExecutorService io, ExecutorService reads, long generation) {
         this.source = source;
@@ -174,6 +181,43 @@ public final class FarLand {
         } catch (IOException | RuntimeException e) {
             TeyvatCartographia.LOGGER.warn("The far land of an older format could not be deleted in {}", dir, e);
         }
+    }
+
+    /**
+     * What the stones show: each circle as its island as far as {@code reach} radii ({@link Island}), once that is worked
+     * out; until then nothing of that stone. Main thread.
+     */
+    public List<FarTint.Circle> shapes(List<FarTint.Circle> circles, double reach) {
+        if (circles.isEmpty()) return circles;
+        List<FarTint.Circle> out = new ArrayList<>(circles.size());
+        for (FarTint.Circle c : circles) {
+            double limit = c.radius() * reach;
+            String key = c.x() + "," + c.z() + "," + limit;
+            Island island = islands.get(key);
+            if (island != null) {
+                if (!island.empty()) out.add(c.with(island));
+            } else if (islandsAsked.add(key)) {
+                if (islandThread == null) {
+                    islandThread = Executors.newSingleThreadExecutor(r -> {
+                        Thread t = new Thread(r, "TeyvatCartographia-Islands");
+                        t.setDaemon(true);
+                        t.setPriority(Thread.MIN_PRIORITY);
+                        return t;
+                    });
+                }
+                islandThread.execute(() -> {
+                    if (!running) return;
+                    try {
+                        islands.put(key, Island.of(source::land, c.x(), c.z(), limit));
+                    } catch (RuntimeException | LinkageError e) {
+                        // A generator that does not take this: the stone shows its circle.
+                        TeyvatCartographia.LOGGER.warn("The island around a stone could not be worked out", e);
+                        islands.put(key, Island.of((gx, gz) -> true, c.x(), c.z(), limit));
+                    }
+                });
+            }
+        }
+        return out;
     }
 
     /** The store of a level. */
@@ -429,6 +473,7 @@ public final class FarLand {
      */
     void close() {
         running = false;
+        if (islandThread != null) islandThread.shutdownNow();
         threads.forEach(Thread::interrupt);
         long until = System.currentTimeMillis() + CLOSE_WAIT_MS;
         for (Thread t : threads) {

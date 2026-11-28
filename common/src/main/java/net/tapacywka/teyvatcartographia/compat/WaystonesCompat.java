@@ -64,6 +64,8 @@ public final class WaystonesCompat {
             // The land around the stones, and how far: the radius does nothing while the land is off.
             t.toggle(k + "compat.waystones_land", MapConfig.WAYSTONE_LAND);
             t.choice(k + "compat.waystones_land_radius", MapConfig.WAYSTONE_LAND_RADIUS, c -> c.activeWhen(MapConfig.WAYSTONE_LAND::get));
+            // The explored map only there: works with the land on, so it says so in its description.
+            t.toggle(k + "compat.waystones_map_only", MapConfig.WAYSTONE_MAP_ONLY);
         });
     }
 

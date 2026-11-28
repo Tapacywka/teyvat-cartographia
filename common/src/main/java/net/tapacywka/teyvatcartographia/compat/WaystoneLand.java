@@ -19,9 +19,17 @@ import java.util.List;
 public final class WaystoneLand {
     private WaystoneLand() {}
 
+    /** A stone's island reaches this many radii of the setting ({@code FarLand.shapes}): a small island shows whole. */
+    public static final double ISLAND_REACH = 2;
+
     /** Whether the land around the stones is on: Waystones in the game and the setting on. */
     public static boolean on() {
         return WaystonesCompat.loaded() && MapConfig.get(MapConfig.WAYSTONE_LAND);
+    }
+
+    /** Whether the explored map shows only around activated stones ({@code RevealMask}): on servers too, by circles. */
+    public static boolean mapOnly() {
+        return on() && MapConfig.get(MapConfig.WAYSTONE_MAP_ONLY);
     }
 
     /** The circles around the stones of the Overworld now (none while off). */

@@ -14,8 +14,21 @@ import java.util.List;
 public final class FarTint {
     private FarTint() {}
 
-    /** A circle around a stone, in blocks; {@code active}: the stone is activated (the land in colour). */
-    public record Circle(double x, double z, double radius, boolean active) {}
+    /**
+     * What a stone shows, in blocks; {@code active}: the stone is activated (the land in colour). With an {@code island}
+     * its land as far as {@code radius} ({@link Island}); without, the circle of {@code radius} (on a server, or before
+     * the island is worked out).
+     */
+    public record Circle(double x, double z, double radius, boolean active, Island island) {
+        public Circle(double x, double z, double radius, boolean active) {
+            this(x, z, radius, active, null);
+        }
+
+        /** The same stone with its island, as far as {@code limit} blocks. */
+        public Circle with(Island island) {
+            return new Circle(x, z, island.limit(), active, island);
+        }
+    }
 
     /** Blocks over which a circle's edge fades in. */
     static final double FADE = 32;
@@ -48,9 +61,10 @@ public final class FarTint {
     }
 
     /** How far in a circle a place is: 1 well inside, falling to 0 over {@link #FADE} blocks at its edge, 0 outside. */
-    static float inside(Circle c, double x, double z) {
+    public static float inside(Circle c, double x, double z) {
         double d = Math.hypot(x - c.x(), z - c.z());
-        return (float) Math.max(0, Math.min(1, (c.radius() - d) / FADE));
+        float circle = (float) Math.max(0, Math.min(1, (c.radius() - d) / FADE));
+        return c.island() == null || circle == 0 ? circle : Math.min(circle, c.island().weight(x, z));
     }
 
     /**
@@ -173,7 +187,8 @@ public final class FarTint {
         double half = 8.0 * step, cx = x * 16.0 * step + half, cz = z * 16.0 * step + half, reach = half * 1.5;
         for (Circle c : around) {
             double r = c.radius() + reach;
-            if ((cx - c.x()) * (cx - c.x()) + (cz - c.z()) * (cz - c.z()) <= r * r) return true;
+            if ((cx - c.x()) * (cx - c.x()) + (cz - c.z()) * (cz - c.z()) > r * r) continue;
+            if (c.island() == null || c.island().touches(cx - half - reach, cz - half - reach, 2 * (half + reach))) return true;
         }
         return false;
     }
