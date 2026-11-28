@@ -8,6 +8,7 @@ import net.tapacywka.teyvatcartographia.TeyvatCartographia;
 import net.tapacywka.teyvatcartographia.compat.ModCompat;
 import net.tapacywka.teyvatcartographia.config.MapConfig;
 import net.tapacywka.teyvatcartographia.map.data.MapOutline;
+import net.tapacywka.teyvatcartographia.map.data.RevealMask;
 
 /**
  * The mod's own shader for the map's pictures with their outline ({@code shaders/core/map_edge}): the line, its stroke
@@ -60,7 +61,9 @@ public final class EdgeShader {
      * outline again when this changes.
      */
     public static boolean inUse() {
-        return shader != null && MapConfig.get(MapConfig.MAP_OUTLINE_MOTION) != MapConfig.EdgeMotion.STILL;
+        // Under the mask around the stones the outline is baked and masked with the picture: drawn here, it would glow
+        // in the fog around what the mask hides.
+        return shader != null && MapConfig.get(MapConfig.MAP_OUTLINE_MOTION) != MapConfig.EdgeMotion.STILL && !RevealMask.on();
     }
 
     /** For {@code RenderSystem.setShader}. */

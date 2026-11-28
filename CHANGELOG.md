@@ -12,10 +12,15 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
 
 ### Added
 - Waystones: Land around stones (Settings > Compatibility > Waystones, off by default), for single player in the
-  Overworld. Around a waystone you have found but not activated, the land beyond what you explored shows as a grey
-  outline; once you activate it, the land in its circle takes the colours of its biomes, and the waystones within that
-  circle show on the map before you reach them (those in the wild; those of villages once you see them), each with a grey
-  circle of its own. The radius is a choice of 16, 32, 64 or 128 chunks (32 by default).
+  Overworld. Around a waystone you have found but not activated, the island it stands on shows as a grey outline, as far
+  as twice the radius (a river or a narrow strait does not part it, the sea does); once you activate it, that island
+  takes the colours of its biomes, and the waystones within the radius show on the map before you reach them (those in
+  the wild; those of villages once you see them), each with a grey outline of its own island. The radius is a choice of
+  16, 32, 64 or 128 chunks (32 by default).
+- Waystones: Map only around stones (off by default, with Land around stones on): the explored map of the Overworld
+  shows only on the islands of activated waystones (in circles on a server), on the world map and the minimap; what you
+  walk elsewhere stays under the Fog of War until you activate a waystone there, and turning it off shows the whole map
+  again. While it is on, Map edges draws its edge without the animation.
 
 ### Changed
 - The Far land keeps the biome of each place, so the land it worked out before is worked out again once.

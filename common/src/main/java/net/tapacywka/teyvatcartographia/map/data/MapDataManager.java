@@ -398,8 +398,12 @@ public final class MapDataManager {
     private void updateFar(Minecraft mc, LocalPlayer player) {
         IntegratedServer server = mc.getSingleplayerServer();
         boolean everywhere = MapConfig.get(MapConfig.FAR_LAND);
-        List<FarTint.Circle> circles = server == null ? List.of() : WaystoneLand.circles();
-        FarTint.set(circles, everywhere);
+        List<FarTint.Circle> circles = WaystoneLand.circles();
+        // The stones' islands where the far land can work them out, else their circles (a server, a flat world).
+        List<FarTint.Circle> shapes = far == null ? circles : far.shapes(circles, WaystoneLand.ISLAND_REACH);
+        RevealMask.set(WaystoneLand.mapOnly() ? shapes : null);
+        if (server == null) circles = List.of(); // no generator: no far land
+        FarTint.set(far == null ? List.of() : shapes, everywhere);
         if (server != null) WaystoneLand.tick(server.overworld());
         if (server == null || !everywhere && circles.isEmpty()) {
             closeFar();
@@ -421,7 +425,7 @@ public final class MapDataManager {
                     Level.OVERWORLD, dimDir(Level.OVERWORLD).resolve("far"), io, reads, generation);
         }
         boolean here = active.dimension == far.dimension();
-        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here ? active : null, everywhere, circles);
+        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here ? active : null, everywhere, shapes);
     }
 
     private void closeFar() {
@@ -434,6 +438,7 @@ public final class MapDataManager {
     public void closeAll(boolean waitForIo) {
         if (active != null) active.close();
         closeFar();
+        RevealMask.set(null);
         caves.close();
         releaseViewStores();
         active = null;

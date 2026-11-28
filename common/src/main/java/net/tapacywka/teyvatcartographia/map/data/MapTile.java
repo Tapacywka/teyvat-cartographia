@@ -79,6 +79,10 @@ public final class MapTile {
     int farStep;
     /** The {@link FarTint#version} the far picture on the GPU was laid at. */
     private int tintedAt = -1;
+    /** A picture of the Overworld's map, shown only around stones while {@link RevealMask} is on; set by its store. */
+    boolean revealable;
+    /** The {@link RevealMask#version} the picture and its light went to the GPU at. */
+    private int maskedAt = -1, lightMaskedAt = -1;
     long lastUsedMs = System.currentTimeMillis();
     int chunkCount;
 
@@ -261,20 +265,38 @@ public final class MapTile {
                 }
             };
             clampToEdge(texture);
-            if (edge.baked()) edge.overKept(image).upload(0, 0, 0, false);
+            NativeImage shown = shown();
+            if (shown != image) {
+                texture.bind();
+                shown.upload(0, 0, 0, false);
+            }
             edge.uploadField();
             gpuDirty = false;
-        } else if (gpuDirty && allowUpload) {
-            if (edge.baked()) {
+            maskedAt = RevealMask.version();
+        } else if ((gpuDirty || maskStale()) && allowUpload) {
+            NativeImage shown = shown();
+            if (shown != image) {
                 texture.bind();
-                edge.overKept(image).upload(0, 0, 0, false);
+                shown.upload(0, 0, 0, false);
             } else {
                 texture.upload();
             }
             edge.uploadField();
             gpuDirty = false;
+            maskedAt = RevealMask.version();
         }
         return texture.getId();
+    }
+
+    /** The picture as it goes to the GPU: with its baked outline, and masked around the stones ({@link RevealMask}). */
+    private NativeImage shown() {
+        NativeImage picture = edge.baked() ? edge.overKept(image) : image;
+        return revealable && RevealMask.on() ? RevealMask.masked(picture, blockX0(), blockZ0(), 1) : picture;
+    }
+
+    /** Whether what {@link RevealMask} lets show changed since the picture went to the GPU. */
+    private boolean maskStale() {
+        return revealable && maskedAt != RevealMask.version();
     }
 
     /** A far picture as {@link FarTint} lays it: what it keeps never goes to the GPU as it is. */
@@ -312,7 +334,7 @@ public final class MapTile {
     }
 
     public boolean needsUpload() {
-        return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
+        return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version() || farStep == 0 && maskStale();
     }
 
     public void setFilter(boolean blur) {
@@ -325,7 +347,11 @@ public final class MapTile {
 
     /** Whether {@link #lightTextureId} would build or upload the light texture. */
     public boolean lightNeedsUpload() {
-        return litColumns > 0 && (lightTexture == null || lightDirty);
+        return litColumns > 0 && (lightTexture == null || lightDirty || lightMaskStale());
+    }
+
+    private boolean lightMaskStale() {
+        return revealable && lightMaskedAt != RevealMask.version();
     }
 
     /**
@@ -335,9 +361,10 @@ public final class MapTile {
     public int lightTextureId(boolean allowUpload) {
         RenderSystem.assertOnRenderThread();
         if (litColumns <= 0) return -1;
-        if (lightTexture != null && !lightDirty) return lightTexture.getId();
+        if (lightTexture != null && !lightDirty && !lightMaskStale()) return lightTexture.getId();
         if (!allowUpload) return lightTexture == null ? -1 : lightTexture.getId();
         if (lightImage == null) lightImage = new NativeImage(SIZE, SIZE, true);
+        boolean masked = revealable && RevealMask.on();
         for (int z = 0; z < SIZE; z++) {
             for (int x = 0; x < SIZE; x++) {
                 int lv = light[idx(x, z)];
@@ -347,6 +374,7 @@ public final class MapTile {
                 }
                 int c = image.getPixelRGBA(x, z); // ABGR
                 float a = LIGHT_ALPHA[Math.min(15, lv)] * ((c >>> 24) / 255f) * edge.share(idx(x, z));
+                if (masked) a *= RevealMask.shownAt(blockX0() + x + 0.5, blockZ0() + z + 0.5);
                 int r = c & 0xFF, gr = (c >> 8) & 0xFF, b = (c >> 16) & 0xFF;
                 float warm = 0.26f * a; // torch-light warmth
                 r = (int) (r + (255 - r) * warm);
@@ -367,6 +395,7 @@ public final class MapTile {
             lightTexture.upload();
         }
         lightDirty = false;
+        lightMaskedAt = RevealMask.version();
         return lightTexture.getId();
     }
 

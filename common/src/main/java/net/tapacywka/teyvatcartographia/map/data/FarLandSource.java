@@ -324,6 +324,15 @@ final class FarLandSource {
         blend = (sea - 1 - below) / (double) cell;
     }
 
+    /**
+     * Whether there is land at grid point (gx, gz) of {@link Island#CELL} blocks, a corner of the far land's sure squares:
+     * one answer of the shared table, so the island and the far land ask each place once. Any thread.
+     */
+    boolean land(int gx, int gz) {
+        int per = Island.CELL / FarLandRules.FINE;
+        return scratch.get().asked(gx * per, gz * per) > 0;
+    }
+
     /** Places asked of the generator since it started. */
     long questions() {
         return asked.sum();

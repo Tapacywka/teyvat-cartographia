@@ -199,6 +199,11 @@ public final class MapConfig {
      * activated, the land in its biomes' colours around an activated one, and the stones in that circle shown.
      */
     public static final BoolValue WAYSTONE_LAND;
+    /**
+     * Waystones: the explored map of the Overworld shown only around activated stones ({@code RevealMask}, off by
+     * default, only with {@link #WAYSTONE_LAND}): what is walked elsewhere stays under the fog until a stone there is.
+     */
+    public static final BoolValue WAYSTONE_MAP_ONLY;
     /** How far around each stone, in chunks. */
     public enum StoneReach {
         CHUNKS_16(16), CHUNKS_32(32), CHUNKS_64(64), CHUNKS_128(128);
@@ -376,6 +381,7 @@ public final class MapConfig {
         b.push("waystones");
         WAYSTONE_LAND = b.bool("land", false);
         WAYSTONE_LAND_RADIUS = b.choice("landRadius", StoneReach.CHUNKS_32);
+        WAYSTONE_MAP_ONLY = b.bool("mapOnly", false);
         b.pop();
         b.push("sable");
         SABLE_RADAR = b.choice("radar", RadarRules.Show.BOTH);

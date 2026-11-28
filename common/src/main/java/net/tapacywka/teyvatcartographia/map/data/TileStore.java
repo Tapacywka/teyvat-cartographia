@@ -41,6 +41,8 @@ public final class TileStore {
     public final boolean far;
     /** Of a far store: the blocks a pixel of its level stands for (its pictures go to the GPU through {@link FarTint}). */
     int farStep;
+    /** The Overworld's map, surface or caves: shown only around the stones while {@link RevealMask} is on. */
+    final boolean revealable;
     public final Path dir;
     private final ExecutorService io;
     private final long generation;
@@ -75,8 +77,9 @@ public final class TileStore {
         return lod;
     }
 
+    /** Changes with what the map shows: its content, and what {@link RevealMask} lets show of it. */
     public int version() {
-        return version;
+        return revealable ? version * 31 + RevealMask.version() : version;
     }
 
     TileStore(ResourceKey<Level> dimension, Path dir, ExecutorService io, long generation) {
@@ -96,6 +99,7 @@ public final class TileStore {
         this.cave = cave;
         this.far = far;
         this.outlined = !cave && !far;
+        this.revealable = !far && dimension == Level.OVERWORLD;
         this.edges = new EdgeQueue(this, outlined && MapConfig.get(MapConfig.MAP_OUTLINE));
         this.dimension = dimension;
         this.dir = dir;
@@ -262,6 +266,7 @@ public final class TileStore {
             }
             t = new MapTile(tx, tz);
             t.farStep = farStep;
+            t.revealable = revealable;
             tiles.put(key, t);
             edges.newRegion(t);
         }
@@ -339,6 +344,7 @@ public final class TileStore {
                 t.release();
             } else {
                 t.farStep = farStep;
+                t.revealable = revealable;
                 tiles.put(key, t);
                 t.touch();
                 version++;
@@ -518,7 +524,8 @@ public final class TileStore {
 
     /** The outline that comes into a region with nothing explored from the land around it, or null ({@link EdgeOnly}). */
     public EdgeOnly edgeOnly(int tx, int tz) {
-        return edges.edgeOnly(tx, tz);
+        // Under the mask it would draw the outline of land the mask hides.
+        return revealable && RevealMask.on() ? null : edges.edgeOnly(tx, tz);
     }
 
     /** What a region in memory has on the map, for when it is not. */

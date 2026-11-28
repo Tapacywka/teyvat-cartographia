@@ -102,6 +102,9 @@ public final class LodStore {
         /** Blocks a pixel of its store's pictures, for the far land's tiles ({@link MapTile#farStep}); 0 otherwise. */
         int farStep;
         private int tintedAt = -1;
+        /** Of the Overworld's map ({@link TileStore#revealable}), and the {@link RevealMask#version} it went to the GPU at. */
+        boolean revealable;
+        private int maskedAt = -1;
 
         LodTile(int lx, int lz) {
             this.lx = lx;
@@ -123,7 +126,7 @@ public final class LodStore {
         }
 
         public boolean needsUpload() {
-            return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version();
+            return texture == null || gpuDirty || farStep > 0 && tintedAt != FarTint.version() || farStep == 0 && maskStale();
         }
 
         /** The GL texture id (linear filtering), uploading pending changes if {@code allowUpload}; -1 if not available yet. */
@@ -141,20 +144,37 @@ public final class LodStore {
                 };
                 texture.setFilter(true, false);
                 MapTile.clampToEdge(texture);
-                if (edge.baked()) edge.over(image).upload(0, 0, 0, false);
+                NativeImage shown = shown();
+                if (shown != image) {
+                    texture.bind();
+                    shown.upload(0, 0, 0, false);
+                }
                 edge.uploadField();
                 gpuDirty = false;
-            } else if (gpuDirty && allowUpload) {
-                if (edge.baked()) {
+                maskedAt = RevealMask.version();
+            } else if ((gpuDirty || maskStale()) && allowUpload) {
+                NativeImage shown = shown();
+                if (shown != image) {
                     texture.bind();
-                    edge.over(image).upload(0, 0, 0, false);
+                    shown.upload(0, 0, 0, false);
                 } else {
                     texture.upload();
                 }
                 edge.uploadField();
                 gpuDirty = false;
+                maskedAt = RevealMask.version();
             }
             return texture.getId();
+        }
+
+        /** The picture as it goes to the GPU: with its baked outline, and masked around the stones ({@link RevealMask}). */
+        private NativeImage shown() {
+            NativeImage picture = edge.baked() ? edge.over(image) : image;
+            return revealable && RevealMask.on() ? RevealMask.masked(picture, blockX0(), blockZ0(), REGIONS) : picture;
+        }
+
+        private boolean maskStale() {
+            return revealable && maskedAt != RevealMask.version();
         }
 
         /**
@@ -221,6 +241,7 @@ public final class LodStore {
         if (t == null) {
             t = new LodTile(lx, lz);
             t.farStep = store.farStep;
+            t.revealable = store.revealable;
             tiles.put(key, t);
             if (store.outlines()) {
                 t.edge.waitForFirst();
