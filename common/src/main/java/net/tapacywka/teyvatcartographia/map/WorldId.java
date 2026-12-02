@@ -8,16 +8,18 @@ import net.tapacywka.teyvatcartographia.TeyvatCartographia;
 import net.tapacywka.teyvatcartographia.platform.Platform;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Locale;
+import java.util.UUID;
 
 /** Identifies the current world/server so map data and markers are stored per world. */
 public final class WorldId {
     private WorldId() {}
 
-    /** The longest folder name; a longer name keeps its start and a hash of the whole name ({@link #folderName}). */
-    private static final int MAX = 80, HASH = 8;
+    /** The longest folder name; a longer or normalized name gets a 64-bit hash of the whole name. */
+    private static final int MAX = 80, HASH = 16;
     /** The world whose old folder was last looked for ({@link #takeOldFolder}), so that happens once per world. */
     private static String checked;
 
@@ -51,14 +53,16 @@ public final class WorldId {
     }
 
     /**
-     * A world's folder name: the name in lower case with what a folder name may not hold as {@code _}. A name longer
-     * than {@link #MAX} keeps its start and gets a hash of the whole name: cut to its start alone, two worlds whose long
-     * names began alike shared one map.
+     * A world's folder name. Names that need normalization (case folding or replacing characters) get a hash suffix:
+     * e.g. "New World" and "New_World" both clean to "new_world", but must not share map data. Long names are shortened
+     * and hashed too. Names already safe as folder names keep their old path for backwards compatibility.
      */
     public static String folderName(String s) {
         String r = clean(s);
-        if (r.length() <= MAX) return r;
-        return r.substring(0, MAX - HASH - 1) + "_" + String.format(Locale.ROOT, "%08x", s.hashCode());
+        if (r.length() <= MAX && s.equals(r)) return r;
+        String hash = UUID.nameUUIDFromBytes(s.getBytes(StandardCharsets.UTF_8)).toString().replace("-", "").substring(0, HASH);
+        int prefixLength = MAX - HASH - 1;
+        return r.substring(0, Math.min(r.length(), prefixLength)) + "_" + hash;
     }
 
     /** {@link #folderName} as before 1.5.1, cut at {@link #MAX} (still the dimensions' folders: none is that long). */
@@ -73,9 +77,9 @@ public final class WorldId {
     }
 
     /**
-     * A world with a long name had its map in the folder of its name cut short ({@link #sanitize}): that folder becomes
-     * its own ({@code id}) the first time, unless that one is there already. Two worlds that shared it: the first opened
-     * takes it.
+     * A world whose old folder name was normalized or shortened gets its own folder the first time, unless that one is
+     * there already. Two worlds that shared the old normalized name: the first opened takes it, as the old folder
+     * contains no information that can identify which world originally owned it.
      */
     static void takeOldFolder(Path root, String old, String id) {
         Path from = root.resolve(old), to = root.resolve(id);
