@@ -82,6 +82,16 @@ class WaystoneLandRulesTest {
     }
 
     @Test
+    void predictionsFollowCurrentRadiusAndActivation() {
+        var active = stone(0, 0);
+        var predicted = stone(300, 0);
+        var found = java.util.Map.of(predicted.key(), predicted);
+        assertEquals(List.of(predicted), WaystonesCompat.shownFound(Level.OVERWORLD, null, found, List.of(active), 512));
+        assertTrue(WaystonesCompat.shownFound(Level.OVERWORLD, null, found, List.of(active), 256).isEmpty());
+        assertTrue(WaystonesCompat.shownFound(Level.OVERWORLD, null, found, List.of(), 512).isEmpty());
+    }
+
+    @Test
     void aStoneFoundNearAKnownOneIsThatOne() {
         WaystonesCompat.Stone seen = new WaystonesCompat.Stone(Level.OVERWORLD, new BlockPos(1000, 70, 0), WaystonesCompat.Kind.WAYSTONE, false, null, null);
         WaystonesCompat.seenForTest(seen);

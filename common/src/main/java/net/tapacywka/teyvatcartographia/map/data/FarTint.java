@@ -15,9 +15,8 @@ public final class FarTint {
     private FarTint() {}
 
     /**
-     * What a stone shows, in blocks; {@code active}: the stone is activated (the land in colour). With an {@code island}
-     * its land as far as {@code radius} ({@link Island}); without, the circle of {@code radius} (on a server, or before
-     * the island is worked out).
+     * With a mask, radius is a conservative bound for tile selection. Only unmasked points
+     * use it to draw a circle. Pending regions are omitted until the worker has finished.
      */
     public record Circle(double x, double z, double radius, boolean active, Island island) {
         public Circle(double x, double z, double radius, boolean active) {
@@ -39,7 +38,7 @@ public final class FarTint {
     static final int COLOUR_ALPHA = 184, COLOUR_COAST = abgr(128, 225, 232, 245);
 
     private static volatile List<Circle> circles = List.of();
-    private static volatile boolean veil;
+    private static volatile boolean veil, biomeColours = true;
     private static volatile int version;
 
     /** Changes whenever what shows of the far land changes: the pictures are laid again. */
@@ -54,17 +53,22 @@ public final class FarTint {
 
     /** What shows from now on: the circles around stones, and the veil everywhere else (the far land's setting). */
     public static void set(List<Circle> around, boolean everywhere) {
-        if (everywhere == veil && around.equals(circles)) return;
+        set(around, everywhere, true);
+    }
+
+    static void set(List<Circle> around, boolean everywhere, boolean colours) {
+        if (everywhere == veil && around.equals(circles) && colours == biomeColours) return;
+        biomeColours = colours;
         circles = List.copyOf(around);
         veil = everywhere;
         version++;
     }
 
-    /** How far in a circle a place is: 1 well inside, falling to 0 over {@link #FADE} blocks at its edge, 0 outside. */
+    /** The same coverage for the preview and the explored map at every zoom level. */
     public static float inside(Circle c, double x, double z) {
+        if (c.island() != null) return c.island().weight(x, z);
         double d = Math.hypot(x - c.x(), z - c.z());
-        float circle = (float) Math.max(0, Math.min(1, (c.radius() - d) / FADE));
-        return c.island() == null || circle == 0 ? circle : Math.min(circle, c.island().weight(x, z));
+        return (float) Math.max(0, Math.min(1, (c.radius() - d) / FADE));
     }
 
     /**
@@ -140,7 +144,7 @@ public final class FarTint {
                 float colour = 0, grey = 0;
                 for (Circle c : near) {
                     float w = inside(c, wx, wz);
-                    if (c.active()) colour = Math.max(colour, w);
+                    if (c.active() && biomeColours) colour = Math.max(colour, w);
                     else grey = Math.max(grey, w);
                 }
                 shared.setPixelRGBA(x, z, averaged ? averagePixel(k, colour, grey, everywhere) : pixel(k, colour, grey, everywhere));
@@ -164,7 +168,7 @@ public final class FarTint {
         float colour = 0, grey = 0;
         for (Circle c : circles) {
             float w = inside(c, wx, wz);
-            if (c.active()) colour = Math.max(colour, w);
+            if (c.active() && biomeColours) colour = Math.max(colour, w);
             else grey = Math.max(grey, w);
         }
         return pixel(k, colour, grey, veil);

@@ -5,6 +5,7 @@ import net.tapacywka.aacs.api.ConfigFile;
 import net.tapacywka.aacs.api.DoubleValue;
 import net.tapacywka.aacs.api.EnumValue;
 import net.tapacywka.aacs.api.IntValue;
+import net.tapacywka.teyvatcartographia.map.data.DiscoveryRegions;
 import net.tapacywka.aacs.api.ListValue;
 import net.tapacywka.aacs.api.StringValue;
 import net.tapacywka.aacs.api.Value;
@@ -201,9 +202,11 @@ public final class MapConfig {
     public static final BoolValue WAYSTONE_LAND;
     /**
      * Waystones: the explored map of the Overworld shown only around activated stones ({@code RevealMask}, off by
-     * default, only with {@link #WAYSTONE_LAND}): what is walked elsewhere stays under the fog until a stone there is.
+     * default, independent of the silhouette): what is walked elsewhere stays under the fog until a stone there is.
      */
     public static final BoolValue WAYSTONE_MAP_ONLY;
+    public static final BoolValue WAYSTONE_NEARBY, WAYSTONE_COLOURS;
+    public static final EnumValue<DiscoveryRegions.Shape> WAYSTONE_SHAPE;
     /** How far around each stone, in chunks. */
     public enum StoneReach {
         CHUNKS_16(16), CHUNKS_32(32), CHUNKS_64(64), CHUNKS_128(128);
@@ -381,6 +384,9 @@ public final class MapConfig {
         b.push("waystones");
         WAYSTONE_LAND = b.bool("land", false);
         WAYSTONE_LAND_RADIUS = b.choice("landRadius", StoneReach.CHUNKS_32);
+        WAYSTONE_SHAPE = b.choice("shape", DiscoveryRegions.Shape.NATURAL_REGIONS);
+        WAYSTONE_NEARBY = b.bool("nearby", true);
+        WAYSTONE_COLOURS = b.bool("biomeColours", true);
         WAYSTONE_MAP_ONLY = b.bool("mapOnly", false);
         b.pop();
         b.push("sable");
