@@ -10,6 +10,8 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
 
 ## [Unreleased]
 
+## [2.1.0] - 2026-12-15
+
 ### Added
 - Waystones can reveal parts of the Overworld on the world map and minimap. Choose Natural regions, Island or
   Circle in Settings > Compatibility > Waystones. Natural regions follow small islands and divide continents
@@ -21,11 +23,11 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
   a stone there. Turn the option off to see all recorded terrain again. Animated map edges pause in this mode.
 
 ### Changed
-- The Far land keeps the biome of each place, so the land it worked out before is worked out again once.
+- Far land now saves biome data. The mod rebuilds existing terrain previews once after the update.
 
 ### Fixed
-- Single-player saves now keep a unique ID in teyvatcartographia.uuid. Recreating a world with the same
-  folder name starts a fresh map and marker list. Old sp_ folders stay on disk. They are not imported
+- Single-player saves now keep a unique ID in `teyvatcartographia.uuid`. Recreating a world with the same
+  folder name starts a fresh map and marker list. Old `sp_` folders stay on disk. They are not imported
   automatically because their names cannot identify the original save. Keep the UUID file with your backup.
 - Distinct server addresses that normalize to the same folder name now receive separate storage IDs.
 
@@ -690,7 +692,8 @@ The first public release, for Minecraft 1.21.1 on NeoForge 21.1. Client only.
 - Cached HUD layers, chunk work on worker threads and path searches in short slices: the mod is meant to cost at most
   2 to 3% FPS.
 
-[Unreleased]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.0.1...HEAD
+[Unreleased]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.1.0...HEAD
+[2.1.0]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/Tapacywka/teyvat-cartographia/compare/v1.5.0...v2.0.0
 [1.5.0]: https://github.com/Tapacywka/teyvat-cartographia/compare/v1.4.1...v1.5.0

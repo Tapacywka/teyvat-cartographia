@@ -96,7 +96,7 @@ Blocks of any mod are drawn in the colours of their textures, so most mods just 
 
 | Mod | What you get | 1.21.1 | 26.1.2 | 26.2 | 26.3 |
 |---|---|:-:|:-:|:-:|:-:|
-| [Waystones](https://modrinth.com/mod/waystones) | Its stones on the map, trackable | ✅ | ✅ | ✅ | ✅ |
+| [Waystones](https://modrinth.com/mod/waystones) | Track stones and reveal regions by activating them | ✅ | ✅ | ✅ | ✅ |
 | [Xaero's Minimap](https://modrinth.com/mod/xaeros-minimap) | Import of its waypoints | ✅ | ✅ | ✅ | ✅ |
 | [Xaero's World Map](https://modrinth.com/mod/xaeros-world-map) | Import of the explored map | ✅ | ✅ | ✅ | ✅ |
 | [Create](https://modrinth.com/mod/create) | Its railways, stations and trains on the maps | ✅ | ➖ | ➖ | ➖ |
@@ -116,7 +116,22 @@ Blocks of any mod are drawn in the colours of their textures, so most mods just 
 <details>
 <summary><b>Does it show the land I have not visited?</b></summary>
 
-No, that is the point: you map the world by exploring it. Far land (Settings > Experimental, single player) can show the outline of unexplored land if you want it.
+By default, the map fills in as you explore. In single player, **Far land** under **Settings > Experimental** can show the outline of unexplored terrain.
+</details>
+
+<details>
+<summary><b>How do I reveal a region by activating a Waystone?</b></summary>
+
+With Waystones installed, open **Settings > Compatibility > Waystones**. Choose **Natural regions** to reveal small islands together and divide continents into smaller areas. You can also choose **Island** or **Circle**.
+
+- Enable **Map only around stones** to hide explored terrain on the Overworld map and minimap until you activate a stone in that region. Turn it off to see your full explored map again.
+- Enable **Land around stones** for a grey preview of the terrain around known stones. **Biome colours** adds colour after activation. Previews require a supported single-player Overworld generator. On servers, activating a stone reveals terrain your client has already seen.
+</details>
+
+<details>
+<summary><b>Why is my single-player map blank after updating to 2.1.0?</b></summary>
+
+Each save now has a unique ID so a new world cannot inherit the map and pins of a deleted world with the same name. Older maps and pins remain in the `sp_` folders under `teyvatcartographia/` in your game directory. The mod cannot reliably match them to saves, so it leaves them in place. Back up these folders before updating. Keep `teyvatcartographia.uuid` with your world when copying or restoring a save.
 </details>
 
 <details>
