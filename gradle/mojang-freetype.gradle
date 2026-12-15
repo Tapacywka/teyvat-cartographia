@@ -1,0 +1,17 @@
+// Loom 1.14 can restrict the entire LWJGL group to Maven Central on Linux.
+// Minecraft 26.2 uses a Mojang-specific FreeType build. Register the repository name
+// Loom checks before applying that restriction and keep its scope to this one artifact.
+// Also used as an init script for the tagged AACS build in CI.
+gradle.beforeProject { p ->
+    if (p.name == 'fabric') {
+        p.pluginManager.withPlugin('net.fabricmc.fabric-loom') {
+            if (p.findProperty('minecraft_version') == '26.2' && !p.repositories.findByName('MavenCentralLWJGL')) {
+                p.repositories.maven {
+                    name = 'MavenCentralLWJGL'
+                    url = 'https://libraries.minecraft.net/'
+                    content { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
+                }
+            }
+        }
+    }
+}

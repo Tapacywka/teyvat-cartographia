@@ -48,7 +48,7 @@ jobs:
             if [ "${{ github.ref_type }}" = "tag" ]; then echo "::error::AACS v$v+mc26 has no tag yet: push it before the release tag"; exit 1; fi
             git clone --depth 1 --branch mc26 "$repo" ../aacs
           fi
-          cd ../aacs && chmod +x gradlew && ./gradlew publishToMavenLocal --no-daemon -Pmc=${{ matrix.game }} -Pmod_version="$v"
+          cd ../aacs && chmod +x gradlew && ./gradlew -I "$GITHUB_WORKSPACE/gradle/mojang-freetype.gradle" publishToMavenLocal --no-daemon -Pmc=${{ matrix.game }} -Pmod_version="$v"
 
       - name: Run the unit tests
         run: ./gradlew test --no-daemon -Pmc=${{ matrix.game }}
