@@ -13,6 +13,7 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
 ## [2.1.0] - 2026-12-15
 
 ### Added
+- Support for Minecraft 26.4 on Fabric and NeoForge. Install Actually Amazing Config Screen 2.0.0 for the same game and loader.
 - Waystones can reveal parts of the Overworld on the world map and minimap. Choose Natural regions, Island or
   Circle in Settings > Compatibility > Waystones. Natural regions follow small islands and divide continents
   along irregular boundaries. On servers they use coordinates. Island mode uses circles without terrain data.

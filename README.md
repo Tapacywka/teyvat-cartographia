@@ -68,10 +68,10 @@ The mod costs at most a few percent of your frame rate: the minimap is redrawn o
 
 | Minecraft | Loader | You also need |
 |---|---|---|
-| 1.21.1, 26.1.2, 26.2, 26.3 | [Fabric](https://github.com/FabricMC/fabric-loader) | [Fabric API](https://github.com/FabricMC/fabric-api) and [Actually Amazing Config Screen](https://github.com/Tapacywka/actually-amazing-config-screen) |
-| 1.21.1, 26.1.2, 26.2, 26.3 | [NeoForge](https://github.com/neoforged/NeoForge) | [Actually Amazing Config Screen](https://github.com/Tapacywka/actually-amazing-config-screen) |
+| 1.21.1, 26.1.2, 26.2, 26.3, 26.4 | [Fabric](https://github.com/FabricMC/fabric-loader) | [Fabric API](https://github.com/FabricMC/fabric-api) and [Actually Amazing Config Screen](https://github.com/Tapacywka/actually-amazing-config-screen) |
+| 1.21.1, 26.1.2, 26.2, 26.3, 26.4 | [NeoForge](https://github.com/neoforged/NeoForge) | [Actually Amazing Config Screen](https://github.com/Tapacywka/actually-amazing-config-screen) |
 
-Download the file for your game and loader (`+mc1.21.1-fabric`, `+mc26.3-neoforge` and so on) and Actually Amazing Config Screen for the same game and loader (its settings screen; Prism Launcher, the Modrinth App and the CurseForge App offer it by themselves), put both into `mods/` and press **M** in a world. The mod is client-side only: it works on any server, vanilla or modded, and the server does not need it.
+Download the file for your game and loader (`+mc1.21.1-fabric`, `+mc26.4-neoforge` and so on) and Actually Amazing Config Screen for the same game and loader (its settings screen; Prism Launcher, the Modrinth App and the CurseForge App offer it by themselves), put both into `mods/` and press **M** in a world. The mod is client-side only: it works on any server, vanilla or modded, and the server does not need it.
 
 <h2 id="connector">🔌 Sinytra Connector</h2>
 
@@ -92,7 +92,9 @@ Every key can be changed in the game's controls.
 
 <h2 id="compatibility">🧩 Works with</h2>
 
-Blocks of any mod are drawn in the colours of their textures, so most mods just work. Some get a little more:
+The map uses colours from block textures, including those from other mods.
+
+**Minecraft 26.4** supports Fabric and NeoForge. We checked the minimap, world map and settings on both loaders with Actually Amazing Config Screen 2.0.0. The optional integrations below have yet to be tested on 26.4.
 
 | Mod | What you get | 1.21.1 | 26.1.2 | 26.2 | 26.3 |
 |---|---|:-:|:-:|:-:|:-:|
