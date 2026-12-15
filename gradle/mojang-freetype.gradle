@@ -2,15 +2,16 @@
 // Minecraft 26.2 uses a Mojang-specific FreeType build. Register the repository name
 // Loom checks before applying that restriction and keep its scope to this one artifact.
 // Also used as an init script for the tagged AACS build in CI.
-gradle.beforeProject { p ->
-    if (p.name == 'fabric') {
-        p.pluginManager.withPlugin('net.fabricmc.fabric-loom') {
-            if (p.findProperty('minecraft_version') == '26.2' && !p.repositories.findByName('MavenCentralLWJGL')) {
-                p.repositories.maven {
-                    name = 'MavenCentralLWJGL'
-                    url = 'https://libraries.minecraft.net/'
-                    content { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
-                }
+// Register before plugin application. Listening for the Loom plugin by ID can
+// change detection of its non-remapping mode in 1.14.
+def game = gradle.startParameter.projectProperties.mc ?: System.getenv('ORG_GRADLE_PROJECT_mc')
+if (game == '26.2') {
+    gradle.beforeProject { p ->
+        if (p.name == 'fabric' && !p.repositories.findByName('MavenCentralLWJGL')) {
+            p.repositories.maven {
+                name = 'MavenCentralLWJGL'
+                url = 'https://libraries.minecraft.net/'
+                content { includeVersion('org.lwjgl', 'lwjgl-freetype', '3.4.1-mojang-2.15.0.3') }
             }
         }
     }
