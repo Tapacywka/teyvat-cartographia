@@ -1,17 +1,17 @@
 package net.tapacywka.teyvatcartographia.render;
 
+import net.tapacywka.teyvatcartographia.version.GuiCompat;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import java.util.Arrays;
 
 /**
  * One draw of the mod's own triangles as a GUI element: the game sorts it among its own elements by its bounds (one
  * overlapping an earlier element goes above it) and batches it with others of the same pipeline and texture.
  */
-final class Shape implements GuiElementRenderState {
+final class Shape implements GuiCompat.Element {
     private final RenderPipeline pipeline;
     private final TextureSetup textures;
     private final float[] data;
@@ -84,7 +84,7 @@ final class Shape implements GuiElementRenderState {
     }
 
     @Override
-    public RenderPipeline pipeline() {
+    public RenderPipeline renderPipeline() {
         return pipeline;
     }
 

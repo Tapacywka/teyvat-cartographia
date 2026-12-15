@@ -3,7 +3,7 @@ package net.tapacywka.teyvatcartographia.gui;
 import com.mojang.blaze3d.platform.InputConstants;
 
 import net.minecraft.client.input.CharacterEvent;
-import net.minecraft.client.input.KeyEvent;
+import net.tapacywka.teyvatcartographia.version.GuiCompat;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.Minecraft;
@@ -97,7 +97,7 @@ public final class ChipField {
         box.setY(Math.round(DrawText.textY(y, Grid.CHIP_H)));
         box.setWidth(maxText);
         if (focused) {
-            box.extractRenderState(g, mx, my, 0);
+            GuiCompat.extract(box, g, mx, my);
             return;
         }
         boolean empty = box.getValue().isEmpty();
@@ -129,7 +129,7 @@ public final class ChipField {
             if (key != InputConstants.KEY_ESCAPE && onEnter != null) onEnter.run();
             return true;
         }
-        box.keyPressed(new KeyEvent(key, scan, mods));
+        box.keyPressed(GuiCompat.key(key, scan, mods));
         return true;
     }
 

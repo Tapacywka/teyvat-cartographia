@@ -3,6 +3,12 @@ plugins {
     id 'net.fabricmc.fabric-loom'
 }
 
+// 26.4 supplies its own LWJGL 3.4.3-mojang. Loom 1.14's legacy library
+// upgrade processors require a numeric patch version.
+if (minecraft_version == '26.4') {
+    loom.libraryProcessors.set([])
+}
+
 repositories {
     maven { url = 'https://maven.terraformersmc.com/releases/' }
 }

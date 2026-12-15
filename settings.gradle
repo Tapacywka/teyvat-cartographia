@@ -27,7 +27,7 @@ rootProject.name = 'teyvat-map'
 // loader's API in common code fails there; fabric/ and neoforge/ compile its code and pack its resources as their own.
 include 'common', 'fabric', 'neoforge'
 
-// One branch for every 26.x game: -Pmc=26.2 (or 26.3) takes that game's versions from versions/<mc>.properties over
+// One branch for every 26.x game: -Pmc=26.2 (or 26.3 or 26.4) takes that game's versions from versions/<mc>.properties over
 // the ones in gradle.properties (26.1.2). The differences of the game's code sit in common/src/mc<mc>/java.
 // (In tools\gradle.cmd, as cmd splits at '=': $env:ORG_GRADLE_PROJECT_mc = '26.2'.)
 def mc = startParameter.projectProperties.mc ?: System.getenv('ORG_GRADLE_PROJECT_mc')

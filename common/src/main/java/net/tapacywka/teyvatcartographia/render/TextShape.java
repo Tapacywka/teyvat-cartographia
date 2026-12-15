@@ -1,5 +1,6 @@
 package net.tapacywka.teyvatcartographia.render;
 
+import net.tapacywka.teyvatcartographia.version.GuiCompat;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.textures.FilterMode;
@@ -9,7 +10,6 @@ import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.font.TextRenderable;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
 import net.minecraft.util.LightCoordsUtil;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix3x2fc;
@@ -24,7 +24,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
  * offsets (the 8 copies of an outline). Built from the game's own glyphs, so text looks as the game's does, and it can
  * go into a {@link CachedLayer} as well as into the frame.
  */
-final class TextShape implements GuiElementRenderState {
+final class TextShape implements GuiCompat.Element {
     private final Matrix3x2fc pose;
     private final List<TextRenderable> glyphs;
     private final RenderPipeline pipeline;
@@ -78,11 +78,11 @@ final class TextShape implements GuiElementRenderState {
         // Usually one group: every glyph of the vanilla font on one texture with one pipeline.
         while (!all.isEmpty()) {
             TextRenderable first = all.getFirst();
-            RenderPipeline pipeline = first.guiPipeline();
+            RenderPipeline pipeline = GuiCompat.unwrap(first.guiPipeline());
             GpuTextureView view = first.textureView();
             List<TextRenderable> group = new ArrayList<>();
             all.removeIf(r -> {
-                if (r.guiPipeline() != pipeline || r.textureView() != view) return false;
+                if (GuiCompat.unwrap(r.guiPipeline()) != pipeline || r.textureView() != view) return false;
                 group.add(r);
                 return true;
             });
@@ -101,7 +101,7 @@ final class TextShape implements GuiElementRenderState {
     }
 
     @Override
-    public RenderPipeline pipeline() {
+    public RenderPipeline renderPipeline() {
         return pipeline;
     }
 

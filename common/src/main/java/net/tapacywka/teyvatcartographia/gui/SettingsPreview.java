@@ -13,7 +13,6 @@ import net.tapacywka.teyvatcartographia.marker.MarkerType;
 import net.tapacywka.teyvatcartographia.render.Draw;
 import net.tapacywka.teyvatcartographia.render.DrawText;
 import net.tapacywka.teyvatcartographia.render.FogTexture;
-import net.tapacywka.teyvatcartographia.render.Tex;
 import net.tapacywka.teyvatcartographia.render.MarkerRenderer;
 import net.tapacywka.teyvatcartographia.render.Theme;
 import net.minecraft.client.Minecraft;
@@ -29,7 +28,7 @@ import java.util.Deque;
 import java.util.Locale;
 import java.util.NavigableSet;
 import java.util.Objects;
-import net.minecraft.client.renderer.texture.DynamicTexture;
+import net.tapacywka.teyvatcartographia.render.GpuImage;
 import net.minecraft.world.level.Level;
 import net.tapacywka.teyvatcartographia.hud.MinimapLayer;
 import net.tapacywka.teyvatcartographia.map.data.CaveScanner;
@@ -510,12 +509,12 @@ final class SettingsPreview {
     /** How many of those textures are made now (for the in-game test of their freeing). */
     static int texturesMade() {
         int n = 0;
-        for (DynamicTexture t : DETAIL_TEX) if (t != null) n++;
+        for (GpuImage t : DETAIL_TEX) if (t != null) n++;
         return n;
     }
 
-    private static final DynamicTexture[] DETAIL_TEX =
-            new DynamicTexture[MapConfig.Detail.values().length];
+    private static final GpuImage[] DETAIL_TEX =
+            new GpuImage[MapConfig.Detail.values().length];
     private static volatile int[][] detailPixels;
     private static int[][] detailShown;
     private static long detailAsked;
@@ -538,10 +537,11 @@ final class SettingsPreview {
         if (p != null && p != detailShown) {
             detailShown = p;
             for (int i = 0; i < DETAIL_TEX.length; i++) {
-                if (DETAIL_TEX[i] == null) DETAIL_TEX[i] = new DynamicTexture(() -> "Teyvat Cartographia preview", DETAIL_W, DETAIL_H, true);
-                NativeImage img = DETAIL_TEX[i].getPixels();
-                for (int k = 0; k < p[i].length; k++) img.setPixelABGR(k % DETAIL_W, k / DETAIL_W, p[i][k]);
-                DETAIL_TEX[i].upload();
+                try (NativeImage img = new NativeImage(DETAIL_W, DETAIL_H, false)) {
+                    for (int k = 0; k < p[i].length; k++) img.setPixelABGR(k % DETAIL_W, k / DETAIL_W, p[i][k]);
+                    if (DETAIL_TEX[i] == null) DETAIL_TEX[i] = new GpuImage("Teyvat Cartographia preview", img);
+                    else DETAIL_TEX[i].upload(img);
+                }
             }
         }
         int n = DETAIL_TEX.length, chosen = MapConfig.get(MapConfig.DETAIL).ordinal();
@@ -563,7 +563,7 @@ final class SettingsPreview {
         for (int i = 0; i < n; i++) {
             float fy = Draw.snap(y + i * (sh + label + Grid.GAP));
             FogTexture.draw(g, fx, fy, fx + sw, fy + sh, 0, 0, Theme.WHITE);
-            if (DETAIL_TEX[i] != null && detailShown != null) Draw.texturedQuad(g, Tex.clamped(DETAIL_TEX[i], false), fx, fy, fx + sw, fy + sh, u0, v0, u1, v1, 0xFFFFFFFF);
+            if (DETAIL_TEX[i] != null && detailShown != null) Draw.texturedQuad(g, DETAIL_TEX[i].tex(false), fx, fy, fx + sw, fy + sh, u0, v0, u1, v1, 0xFFFFFFFF);
             // The choices not taken darkened, as the route's pictures.
             if (i != chosen) Draw.rect(g, fx, fy, fx + sw, fy + sh, OFF_DIM);
             Component c = Component.translatable(DETAIL_KEYS[i]);

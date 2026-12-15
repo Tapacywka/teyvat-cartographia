@@ -100,6 +100,10 @@ public final class MinimapLayer {
     }
 
     /** One frame of the HUD layer: each loader calls it from its own (NeoForge GuiLayer, Fabric HudElement). */
+    public void render(GuiGraphicsExtractor g) {
+        render(g, Minecraft.getInstance().getDeltaTracker());
+    }
+
     public void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         if (!visible(mc)) {
@@ -819,7 +823,7 @@ public final class MinimapLayer {
         List<FormattedText> parts =
                 DrawText.font().getSplitter().splitLines(text, room, Style.EMPTY);
         Component[] lines = new Component[parts.size()];
-        for (int i = 0; i < lines.length; i++) lines[i] = Component.literal(parts.get(i).getString());
+        for (int i = 0; i < lines.length; i++) lines[i] = Component.literal(Game.plainText(parts.get(i)));
         return lines;
     }
 

@@ -592,7 +592,7 @@ public final class Radar {
         for (int k = 0; k + MobFaces.PART <= p.length; k += MobFaces.PART) {
             int n = p[k];
             Identifier location = n == 0 ? texture : face.textures()[n].startsWith(MobFaces.LAYER) ? layer(texture, face.textures()[n]) : texture(face, n);
-            Tex tex = Tex.clamped(Minecraft.getInstance().getTextureManager().getTexture(location), false);
+            Tex tex = Tex.clamped(Game.textureView(location), false);
             float tw = face.texW()[n], th = face.texH()[n];
             int u = p[k + 1], v = p[k + 2], sw = p[k + 3], sh = p[k + 4];
             // Where it lies is in halves of a pixel of the texture; the texture moved a little (MobFaces.lead) so no

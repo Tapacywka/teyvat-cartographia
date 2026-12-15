@@ -6,7 +6,6 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.Identifier;
@@ -38,10 +37,10 @@ public final class FogTexture {
     public static final int REPEAT = 512;
 
     /** One fog: its texture, its repeat (GUI units) and whether the map's land casts a shadow on it. */
-    private record Fog(DynamicTexture texture, int repeat, boolean shadow) {
+    private record Fog(GpuImage texture, int repeat, boolean shadow) {
         // Repeated, so the whole screen is one quad with texture coordinates beyond 0..1; smoothed.
         Tex tex() {
-            return Tex.repeated(texture.getTextureView(), true);
+            return texture.repeated();
         }
     }
 
@@ -73,8 +72,10 @@ public final class FogTexture {
         return f != null ? f : base();
     }
 
-    private static DynamicTexture texture(NativeImage img) {
-        return new DynamicTexture(() -> "Teyvat Cartographia fog", img);
+    private static GpuImage texture(NativeImage img) {
+        try (img) {
+            return new GpuImage("Teyvat Cartographia fog", img);
+        }
     }
 
     /** A theme resource, else the default theme's (like icons). */

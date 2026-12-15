@@ -7,7 +7,7 @@ of each class.
 
 ## Branches and modules
 
-* `main` is Minecraft 1.21.1, `mc26` is every 26.x game (26.1.2, 26.2, 26.3, chosen with `-Pmc=26.2` and so on). A fix
+* `main` is Minecraft 1.21.1, `mc26` is every 26.x game (26.1.2, 26.2, 26.3, 26.4, chosen with `-Pmc=26.2` and so on). A fix
   is made on `main` and brought to `mc26`; what differs between games lives on `mc26` in
   `common/src/<game or shared folder>/java/.../version/` (`Game`, `Gpu`, dialogs, keys), so the rest of the code stays
   the same on both.

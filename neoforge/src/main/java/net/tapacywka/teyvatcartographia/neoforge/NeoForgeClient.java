@@ -12,9 +12,7 @@ import net.neoforged.neoforge.client.event.ClientChatReceivedEvent;
 import net.neoforged.neoforge.client.event.ClientPlayerNetworkEvent;
 import net.neoforged.neoforge.client.event.ClientTickEvent;
 import net.neoforged.neoforge.client.event.AddClientReloadListenersEvent;
-import net.neoforged.neoforge.client.event.RegisterGuiLayersEvent;
 import net.neoforged.neoforge.client.event.RegisterKeyMappingsEvent;
-import net.neoforged.neoforge.client.event.RegisterRenderPipelinesEvent;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import net.neoforged.neoforge.client.gui.IConfigScreenFactory;
 import net.neoforged.neoforge.common.NeoForge;
@@ -25,12 +23,8 @@ import net.tapacywka.teyvatcartographia.client.ClientEvents;
 import net.tapacywka.teyvatcartographia.client.ClientStart;
 import net.tapacywka.teyvatcartographia.client.Keybinds;
 import net.tapacywka.teyvatcartographia.gui.TeyvatConfigScreen;
-import net.tapacywka.teyvatcartographia.hud.MinimapLayer;
 import net.tapacywka.teyvatcartographia.hud.WorldMarkerLayer;
-import net.tapacywka.teyvatcartographia.render.EdgeShader;
-import net.tapacywka.teyvatcartographia.render.Pipelines;
 import net.tapacywka.teyvatcartographia.render.ThemeLoader;
-import net.tapacywka.teyvatcartographia.render.WorldGlow;
 
 /** The common client wired to NeoForge's events: settings, keys, HUD layers, themes, the settings button in the mod list. */
 final class NeoForgeClient {
@@ -43,12 +37,7 @@ final class NeoForgeClient {
             e.registerCategory(Keybinds.CATEGORY);
             Keybinds.ALL.forEach(e::register);
         });
-        modBus.addListener(NeoForgeClient::registerLayers);
-        modBus.addListener((RegisterRenderPipelinesEvent e) -> {
-            Pipelines.ALL.forEach(e::registerPipeline);
-            WorldGlow.ALL.forEach(e::registerPipeline);
-            if (EdgeShader.wanted()) e.registerPipeline(EdgeShader.PIPELINE);
-        });
+        NeoForgeRendering.register(modBus);
         modBus.addListener((AddClientReloadListenersEvent e) ->
                 e.addListener(Identifier.fromNamespaceAndPath(TeyvatCartographia.MOD_ID, "themes"), new ThemeLoader()));
         NeoForge.EVENT_BUS.addListener((ClientTickEvent.Post e) -> ClientEvents.tick(Minecraft.getInstance()));
@@ -72,14 +61,5 @@ final class NeoForgeClient {
                 TeyvatCartographia.LOGGER.error("The development tests are not available in this build", e);
             }
         }
-    }
-
-    private static void registerLayers(RegisterGuiLayersEvent event) {
-        Identifier minimap = Identifier.fromNamespaceAndPath(TeyvatCartographia.MOD_ID, "minimap");
-        // Over the game's own HUD layers (chat too), as on 1.21.1; since 26.1 the F3 screen is no layer of NeoForge's and is
-        // drawn after them all.
-        event.registerAboveAll(minimap, new MinimapLayer()::render);
-        // Just under the minimap, which it goes around (and which covers it if they ever meet).
-        event.registerBelow(minimap, Identifier.fromNamespaceAndPath(TeyvatCartographia.MOD_ID, "world_marker"), new WorldMarkerLayer()::render);
     }
 }

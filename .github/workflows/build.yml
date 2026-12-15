@@ -24,7 +24,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        game: ['26.1.2', '26.2', '26.3']
+        # An additional game for an existing release has its own tag. Normal runs cover every game.
+        game: ${{ fromJSON(endsWith(github.ref, '+mc26.4') && '["26.4"]' || '["26.1.2","26.2","26.3","26.4"]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -43,9 +44,12 @@ jobs:
         run: |
           v=$(grep '^aacs_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
           repo=https://github.com/Tapacywka/actually-amazing-config-screen.git
-          if ! git clone --depth 1 --branch "v$v+mc26" "$repo" ../aacs; then
+          # The original 2.0.0 tag predates 26.4. Keep that tag intact for the older games.
+          ref="v$v+mc26"
+          if [ "$v" = "2.0.0" ] && [ "${{ matrix.game }}" = "26.4" ]; then ref="v$v+mc26.4"; fi
+          if ! git clone --depth 1 --branch "$ref" "$repo" ../aacs; then
             # A release builds against a released AACS only: without its tag the run stops instead of taking the branch.
-            if [ "${{ github.ref_type }}" = "tag" ]; then echo "::error::AACS v$v+mc26 has no tag yet: push it before the release tag"; exit 1; fi
+            if [ "${{ github.ref_type }}" = "tag" ]; then echo "::error::AACS $ref has no tag yet: push it before the release tag"; exit 1; fi
             git clone --depth 1 --branch mc26 "$repo" ../aacs
           fi
           cd ../aacs && chmod +x gradlew && ./gradlew -I "$GITHUB_WORKSPACE/gradle/mojang-freetype.gradle" publishToMavenLocal --no-daemon -Pmc=${{ matrix.game }} -Pmod_version="$v"

@@ -198,6 +198,10 @@ public final class WorldMarkerLayer {
     }
 
     /** One frame of the HUD layer: each loader calls it from its own (NeoForge GuiLayer, Fabric HudElement). */
+    public void render(GuiGraphicsExtractor g) {
+        render(g, Minecraft.getInstance().getDeltaTracker());
+    }
+
     public void render(GuiGraphicsExtractor g, DeltaTracker delta) {
         Minecraft mc = Minecraft.getInstance();
         LocalPlayer player = mc.player;

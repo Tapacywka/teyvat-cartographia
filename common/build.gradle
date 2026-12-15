@@ -11,7 +11,8 @@ neoForge {
     }
     // The fields of the game the mod reaches (NeoForge reads the same file from the JAR, Fabric has its own
     // access widener with the same entries).
-    accessTransformers.from(file('src/main/resources/META-INF/accesstransformer.cfg'))
+    def rules = minecraft_version == '26.4' ? 'mc26.4' : 'main'
+    accessTransformers.from(file("src/${rules}/resources/META-INF/accesstransformer.cfg"))
     // The unit tests use the game's classes too (codecs, keys, registries).
     addModdingDependenciesTo(sourceSets.test)
 }

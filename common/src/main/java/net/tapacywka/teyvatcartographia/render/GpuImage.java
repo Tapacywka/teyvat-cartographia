@@ -27,7 +27,11 @@ public final class GpuImage {
 
     /** Uploads the image again (same size). */
     public void upload(NativeImage image) {
-        RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture, image);
+        Gpu.write(RenderSystem.getDevice().createCommandEncoder(), texture, image, 0);
+    }
+
+    Tex repeated() {
+        return Tex.repeated(view, true);
     }
 
     public Tex tex(boolean linear) {

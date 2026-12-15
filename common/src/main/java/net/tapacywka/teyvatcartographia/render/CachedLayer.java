@@ -2,6 +2,7 @@ package net.tapacywka.teyvatcartographia.render;
 
 import com.mojang.blaze3d.ProjectionType;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
+import net.tapacywka.teyvatcartographia.version.GuiCompat;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
@@ -90,7 +91,7 @@ public final class CachedLayer {
             int pw = texture.getWidth(0), ph = texture.getHeight(0);
             for (int i = 0; i < elements.size(); ) {
                 GuiElementRenderState first = elements.get(i);
-                RenderPipeline pipeline = first.pipeline();
+                RenderPipeline pipeline = GuiCompat.unwrap(first.pipeline());
                 TextureSetup textures = first.textureSetup();
                 ScreenRectangle scissor = first.scissorArea();
                 float[] uniforms = uniforms(first);
@@ -99,7 +100,7 @@ public final class CachedLayer {
                 // Consecutive elements of one pipeline, texture, clip and values go into one draw.
                 while (j < elements.size()) {
                     GuiElementRenderState e = elements.get(j);
-                    if (e.pipeline() != pipeline || !e.textureSetup().equals(textures) || !Objects.equals(e.scissorArea(), scissor)
+                    if (GuiCompat.unwrap(e.pipeline()) != pipeline || !e.textureSetup().equals(textures) || !Objects.equals(e.scissorArea(), scissor)
                             || uniforms(e) != uniforms) break;
                     e.buildVertices(buffer);
                     j++;

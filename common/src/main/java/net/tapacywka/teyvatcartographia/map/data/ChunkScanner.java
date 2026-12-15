@@ -7,7 +7,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.BiomeColors;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.core.QuartPos;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.ColorResolver;
 import net.minecraft.world.level.BlockGetter;
@@ -203,7 +202,7 @@ public final class ChunkScanner {
             }
         }
         // From the chunk itself, like the tints: through the level a chunk unloaded meanwhile gave the default biome.
-        Holder<Biome> biome = chunk.getNoiseBiome(QuartPos.fromBlock((cx << 4) + 8), QuartPos.fromBlock(height[8 * 16 + 8]), QuartPos.fromBlock((cz << 4) + 8));
+        Holder<Biome> biome = Game.biome(chunk, (cx << 4) + 8, height[8 * 16 + 8], (cz << 4) + 8);
         return new Snapshot(cx, cz, color, height, depth, isVoid, blockLight, keep, bottom, biome.unwrapKey().orElse(null));
     }
 
@@ -248,7 +247,7 @@ public final class ChunkScanner {
                 @Override
                 public int tint(int wx, int y, int wz) {
                     return blend(wx, wz, radius, loaded, (x, z) -> resolver.getColor(
-                            chunk(around, cx, cz, x >> 4, z >> 4).getNoiseBiome(QuartPos.fromBlock(x), QuartPos.fromBlock(y), QuartPos.fromBlock(z)).value(), x, z));
+                            Game.biome(chunk(around, cx, cz, x >> 4, z >> 4), x, y, z).value(), x, z));
                 }
 
                 @Override

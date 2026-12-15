@@ -2,6 +2,7 @@ package net.tapacywka.teyvatcartographia.gui;
 
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.tapacywka.teyvatcartographia.version.GameScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.network.chat.Component;
@@ -31,7 +32,7 @@ import java.util.List;
  * ImportTime}), then what it wrote. The map is closed meanwhile ({@link MapDataManager#pauseForImport}) and opens again
  * with the imported land.
  */
-public final class XaeroImportScreen extends Screen {
+public final class XaeroImportScreen extends GameScreen {
     private static final int W = 300;
     private static final int ROW = 28;
     private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("dd.MM.yyyy").withZone(ZoneId.systemDefault());

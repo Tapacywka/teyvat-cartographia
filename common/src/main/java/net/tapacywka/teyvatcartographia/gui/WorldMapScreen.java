@@ -41,7 +41,7 @@ import net.tapacywka.teyvatcartographia.render.MarkerRenderer;
 import net.tapacywka.teyvatcartographia.render.Theme;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
-import net.minecraft.client.gui.screens.Screen;
+import net.tapacywka.teyvatcartographia.version.GameScreen;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
@@ -69,7 +69,7 @@ import net.tapacywka.teyvatcartographia.marker.MarkerType;
  * Controls: drag (LMB) to pan, wheel to zoom at the cursor, click a pin to open it (overlapping pins: a pick list),
  * click empty ground to create a pin, Space to centre on the player, Esc/M to close. The right button does nothing.
  */
-public final class WorldMapScreen extends Screen {
+public final class WorldMapScreen extends GameScreen {
     private final MapView view = new MapView();
     /** Where the map looks and how near ({@link MapCamera}). */
     private final MapCamera camera;

@@ -4,7 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import net.minecraft.client.renderer.RenderPipelines;
+import net.tapacywka.teyvatcartographia.version.GuiCompat;
 import net.minecraft.resources.Identifier;
 import net.minecraft.util.Util;
 import net.tapacywka.teyvatcartographia.TeyvatCartographia;
@@ -38,7 +38,7 @@ public final class EdgeShader {
 
     /** The game's textured GUI pipeline with the mod's shader, the field as Sampler1 and the values. */
     public static final RenderPipeline PIPELINE = Gpu.edgeBindings(
-                    Gpu.vertices(RenderPipeline.builder(RenderPipelines.GUI_TEXTURED_SNIPPET), DefaultVertexFormat.POSITION_TEX_COLOR, true),
+                    Gpu.vertices(RenderPipeline.builder(GuiCompat.snippet(true)), DefaultVertexFormat.POSITION_TEX_COLOR, true),
                     "Sampler1", UNIFORMS)
             .withLocation(id("pipeline/map_edge"))
             .withVertexShader(id("core/map_edge"))
