@@ -11,19 +11,23 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
 ## [Unreleased]
 
 ### Added
-- Waystones: Land around stones (Settings > Compatibility > Waystones, off by default), for single player in the
-  Overworld. Around a waystone you have found but not activated, the island it stands on shows as a grey outline, as far
-  as twice the radius (a river or a narrow strait does not part it, the sea does); once you activate it, that island
-  takes the colours of its biomes, and the waystones within the radius show on the map before you reach them (those in
-  the wild; those of villages once you see them), each with a grey outline of its own island. The radius is a choice of
-  16, 32, 64 or 128 chunks (32 by default).
-- Waystones: Map only around stones (off by default, with Land around stones on): the explored map of the Overworld
-  shows only on the islands of activated waystones (in circles on a server), on the world map and the minimap; what you
-  walk elsewhere stays under the Fog of War until you activate a waystone there, and turning it off shows the whole map
-  again. While it is on, Map edges draws its edge without the animation.
+- Waystones can reveal parts of the Overworld on the world map and minimap. Choose Natural regions, Island or
+  Circle in Settings > Compatibility > Waystones. Natural regions follow small islands and divide continents
+  along irregular boundaries. On servers they use coordinates. Island mode uses circles without terrain data.
+- Land around stones previews known regions in grey and can tint them by biome after activation. In single
+  player with a supported generator, you can also show nearby wild waystones. Village stones appear once seen.
+  Choose 16, 32, 64 or 128 chunks for region scale and search distance. Island mode reaches twice that distance.
+- Map only around stones works independently of the preview. Explored terrain stays hidden until you activate
+  a stone there. Turn the option off to see all recorded terrain again. Animated map edges pause in this mode.
 
 ### Changed
 - The Far land keeps the biome of each place, so the land it worked out before is worked out again once.
+
+### Fixed
+- Single-player saves now keep a unique ID in teyvatcartographia.uuid. Recreating a world with the same
+  folder name starts a fresh map and marker list. Old sp_ folders stay on disk. They are not imported
+  automatically because their names cannot identify the original save. Keep the UUID file with your backup.
+- Distinct server addresses that normalize to the same folder name now receive separate storage IDs.
 
 ## [2.0.1] - 2026-11-18
 

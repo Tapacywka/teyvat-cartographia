@@ -115,6 +115,8 @@ public final class MapDataManager {
     // The far land of this world's Overworld (single player, setting on); tried once per world, so a flat world does not ask every tick.
     private FarLand far;
     private boolean farTried;
+    private FarLandSource source;
+    private final DiscoveryRegions regions = new DiscoveryRegions();
 
     // Mapping speed for the settings (System tab): chunks mapped in each of the last 100 ticks the game ran.
     private final int[] mappedPerTick = new int[100];
@@ -398,37 +400,48 @@ public final class MapDataManager {
     private void updateFar(Minecraft mc, LocalPlayer player) {
         IntegratedServer server = mc.getSingleplayerServer();
         boolean everywhere = MapConfig.get(MapConfig.FAR_LAND);
-        List<FarTint.Circle> circles = WaystoneLand.circles();
-        // The stones' islands where the far land can work them out, else their circles (a server, a flat world).
-        List<FarTint.Circle> shapes = far == null ? circles : far.shapes(circles, WaystoneLand.ISLAND_REACH);
-        RevealMask.set(WaystoneLand.mapOnly() ? shapes : null);
-        if (server == null) circles = List.of(); // no generator: no far land
-        FarTint.set(far == null ? List.of() : shapes, everywhere);
+        boolean preview = WaystoneLand.on(), restrict = WaystoneLand.mapOnly();
+        List<FarTint.Circle> points = server != null || restrict ? WaystoneLand.circles() : List.of();
+        DiscoveryRegions.Shape shape = MapConfig.get(MapConfig.WAYSTONE_SHAPE);
+        boolean draw = everywhere || preview && !points.isEmpty();
+        boolean needTerrain = draw || !points.isEmpty() && shape != DiscoveryRegions.Shape.CIRCLE;
+        if (server != null && needTerrain && !farTried) {
+            farTried = true;
+            try {
+                if (server.overworld() != null) source = FarLandSource.of(server.overworld());
+            } catch (RuntimeException e) {
+                TeyvatCartographia.LOGGER.warn("The far land cannot be worked out for this world", e);
+            }
+        }
+        List<FarTint.Circle> shapes = regions.resolve(points, shape, source == null ? null : source::land);
+        RevealMask.set(restrict ? shapes : null);
+        List<FarTint.Circle> visible = preview && source != null ? shapes : List.of();
+        FarTint.set(visible, everywhere && source != null, MapConfig.get(MapConfig.WAYSTONE_COLOURS));
         if (server != null) WaystoneLand.tick(server.overworld());
-        if (server == null || !everywhere && circles.isEmpty()) {
-            closeFar();
+        if (!draw || source == null) {
+            if (far != null) far.close();
+            far = null;
+            if (!needTerrain) {
+                source = null;
+                farTried = false;
+            }
             return;
         }
         if (far == null) {
-            if (farTried) return;
-            farTried = true;
             ServerLevel overworld = server.overworld();
-            FarLandSource source = null;
-            try {
-                if (overworld != null) source = FarLandSource.of(overworld);
-            } catch (RuntimeException e) {
-                TeyvatCartographia.LOGGER.warn("The far land cannot be worked out for this world", e); // heights a data pack made strange
-            }
-            if (source == null) return; // a flat world, a mod's own generator: nothing to ask
             WorldBorder border = overworld.getWorldBorder();
             far = new FarLand(source, new FarLandRules.Bounds(border.getMinX(), border.getMinZ(), border.getMaxX(), border.getMaxZ()),
                     Level.OVERWORLD, dimDir(Level.OVERWORLD).resolve("far"), io, reads, generation);
         }
         boolean here = active.dimension == far.dimension();
-        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here ? active : null, everywhere, shapes);
+        // Explored chunks can be hidden, so they cannot suppress the silhouette underneath.
+        far.tick(worldMapOpen, here, player.getX(), player.getZ(), here && !restrict ? active : null, everywhere, visible);
     }
 
     private void closeFar() {
+        regions.close();
+        FarTint.set(List.of(), false);
+        source = null;
         if (far != null) far.close();
         far = null;
         farTried = false;

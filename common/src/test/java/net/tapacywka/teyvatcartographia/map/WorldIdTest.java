@@ -19,6 +19,35 @@ class WorldIdTest {
     private static final String LONG_B = START + ", part two";
 
     @Test
+    void recreatedSaveDoesNotInheritTilesOrMarkers(@TempDir Path root) throws IOException {
+        Path save = Files.createDirectory(root.resolve("New World"));
+        Path maps = root.resolve("teyvatcartographia");
+        Path first = maps.resolve(WorldId.saveFolder(save));
+        Files.createDirectories(first.resolve("minecraft_overworld"));
+        Files.writeString(first.resolve("minecraft_overworld/tile"), "old");
+        Files.writeString(first.resolve("markers.json"), "old");
+        assertEquals(first, maps.resolve(WorldId.saveFolder(save)));
+
+        Files.delete(save.resolve("teyvatcartographia.uuid"));
+        Files.delete(save);
+        Files.createDirectory(save);
+        Path second = maps.resolve(WorldId.saveFolder(save));
+        assertNotEquals(first, second);
+        assertFalse(Files.exists(second));
+        assertEquals(second, maps.resolve(WorldId.saveFolder(save)));
+        assertEquals("old", Files.readString(first.resolve("markers.json")));
+        assertEquals("old", Files.readString(first.resolve("minecraft_overworld/tile")));
+    }
+
+    @Test
+    void renamingSaveKeepsMap(@TempDir Path root) throws IOException {
+        Path save = Files.createDirectory(root.resolve("New World"));
+        String id = WorldId.saveFolder(save);
+        assertTrue(id.startsWith("save_"));
+        assertEquals(id, WorldId.saveFolder(Files.move(save, root.resolve("Renamed"))));
+    }
+
+    @Test
     void safeShortNamesStayAsBefore() {
         assertEquals("new_world", WorldId.folderName("new_world"));
         assertEquals("play.example.org_25565", WorldId.folderName("play.example.org_25565"));
