@@ -61,11 +61,14 @@ public final class WaystonesCompat {
         TeyvatConfigScreen.compatPart("compat_waystones", ModCompat::waystones, t -> {
             TeyvatConfigScreen.pinRow(t, MapConfig.PinKind.INTERACTIVE);
             TeyvatConfigScreen.pathRow(t, MapConfig.PinKind.INTERACTIVE);
-            // The land around the stones, and how far: the radius does nothing while the land is off.
             t.toggle(k + "compat.waystones_land", MapConfig.WAYSTONE_LAND);
-            t.choice(k + "compat.waystones_land_radius", MapConfig.WAYSTONE_LAND_RADIUS, c -> c.activeWhen(MapConfig.WAYSTONE_LAND::get));
-            // The explored map only there: works with the land on, so it says so in its description.
             t.toggle(k + "compat.waystones_map_only", MapConfig.WAYSTONE_MAP_ONLY);
+            t.choice(k + "compat.waystones_shape", MapConfig.WAYSTONE_SHAPE,
+                    row -> row.activeWhen(() -> MapConfig.WAYSTONE_LAND.get() || MapConfig.WAYSTONE_MAP_ONLY.get()));
+            t.choice(k + "compat.waystones_land_radius", MapConfig.WAYSTONE_LAND_RADIUS,
+                    row -> row.activeWhen(() -> MapConfig.WAYSTONE_LAND.get() || MapConfig.WAYSTONE_MAP_ONLY.get()));
+            t.toggle(k + "compat.waystones_nearby", MapConfig.WAYSTONE_NEARBY);
+            t.toggle(k + "compat.waystones_colours", MapConfig.WAYSTONE_COLOURS);
         });
     }
 
@@ -106,7 +109,8 @@ public final class WaystonesCompat {
 
     /** Changes whenever the stones on the maps may have changed. */
     public static int version() {
-        return version;
+        // AutoMarkers must also invalidate when shrinking the search radius or hiding predictions.
+        return 31 * version + (WaystoneLand.nearby() ? 1 + MapConfig.WAYSTONE_LAND_RADIUS.get().ordinal() : 0);
     }
 
     public static boolean loaded() {
@@ -164,6 +168,11 @@ public final class WaystonesCompat {
      */
     static List<Marker> markers(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found, Iterable<Stone> active,
                                 Function<Stone, String> nameOf) {
+        return markers(dimension, seen, found, active, nameOf, Double.POSITIVE_INFINITY);
+    }
+
+    private static List<Marker> markers(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found,
+                                        Iterable<Stone> active, Function<Stone, String> nameOf, double radius) {
         List<Marker> out = new ArrayList<>();
         Set<Long> activePlaces = new HashSet<>();
         for (Stone s : active) {
@@ -177,7 +186,7 @@ public final class WaystonesCompat {
                 out.add(marker(s, nameOf.apply(s), true));
             }
         }
-        for (Stone s : shownFound(dimension, seen, found, active)) out.add(marker(s, nameOf.apply(s), true));
+        for (Stone s : shownFound(dimension, seen, found, active, radius)) out.add(marker(s, nameOf.apply(s), true));
         // A stable order: the minimap and the map compare lists to know when to redraw.
         out.sort(Comparator.comparingLong((Marker m) -> BlockPos.asLong(m.x, m.y, m.z)));
         return out;
@@ -187,13 +196,24 @@ public final class WaystonesCompat {
      * The stones found by the rules that show: none within {@link WaystoneLandRules#SAME} blocks of a stone seen or
      * activated (the same one, the rules' place a little off).
      */
-    static List<Stone> shownFound(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found, Iterable<Stone> active) {
+    static List<Stone> shownFound(ResourceKey<Level> dimension, Map<Long, Stone> seen, Map<Long, Stone> found, Iterable<Stone> active, double radius) {
         if (found == null || found.isEmpty()) return List.of();
         List<BlockPos> known = new ArrayList<>();
         if (seen != null) for (Stone s : seen.values()) known.add(s.pos());
-        for (Stone s : active) if (s.dimension() == dimension) known.add(s.pos());
+        List<BlockPos> centres = new ArrayList<>();
+        for (Stone s : active) if (s.dimension() == dimension) centres.add(s.pos());
+        known.addAll(centres);
         List<Stone> out = new ArrayList<>();
-        for (Stone s : found.values()) if (!WaystoneLandRules.nearAny(s.pos(), known)) out.add(s);
+        for (Stone s : found.values()) {
+            if (WaystoneLandRules.nearAny(s.pos(), known)) continue;
+            // Keep the search cache reusable, but hide predictions from a removed stone or a larger radius.
+            for (BlockPos p : centres) {
+                if (Math.hypot(s.pos().getX() - p.getX() - 0.5, s.pos().getZ() - p.getZ() - 0.5) <= radius) {
+                    out.add(s);
+                    break;
+                }
+            }
+        }
         return out;
     }
 
@@ -202,10 +222,16 @@ public final class WaystonesCompat {
      * activated ones, {@code others} those seen or found by the rules.
      */
     public static void places(ResourceKey<Level> dimension, List<BlockPos> active, List<BlockPos> others) {
+        places(dimension, active, others, Double.POSITIVE_INFINITY);
+    }
+
+    static void places(ResourceKey<Level> dimension, List<BlockPos> active, List<BlockPos> others, double predictionRadius) {
         Map<Long, Stone> seen = SEEN.get(dimension);
         for (Stone s : ACTIVE.values()) if (s.dimension() == dimension) active.add(s.pos());
         if (seen != null) for (Stone s : seen.values()) others.add(s.pos());
-        for (Stone s : shownFound(dimension, seen, FOUND.get(dimension), ACTIVE.values())) others.add(s.pos());
+        if (predictionRadius > 0) {
+            for (Stone s : shownFound(dimension, seen, FOUND.get(dimension), ACTIVE.values(), predictionRadius)) others.add(s.pos());
+        }
     }
 
     /** Stones the rules found ({@link WaystoneFinder}): kept unless their chunk already came in without them. */
@@ -242,7 +268,7 @@ public final class WaystonesCompat {
     public static List<Marker> forDimension(ResourceKey<Level> dimension) {
         if (!loaded() || (SEEN.isEmpty() && ACTIVE.isEmpty() && FOUND.isEmpty())) return List.of();
         // The stones found by the rules belong to the land around the stones: with it off they do not show.
-        return markers(dimension, SEEN.get(dimension), WaystoneLand.on() ? FOUND.get(dimension) : null, ACTIVE.values(), WaystonesCompat::nameOf);
+        return markers(dimension, SEEN.get(dimension), WaystoneLand.nearby() ? FOUND.get(dimension) : null, ACTIVE.values(), WaystonesCompat::nameOf, WaystoneLand.radius());
     }
 
     /** The points of the stones of every known dimension (for the map search). */

@@ -33,17 +33,19 @@ final class WaystoneFinder {
 
     /** The circles searched this visit (centre and radius): each once. */
     private static final Set<String> SEARCHED = new HashSet<>();
-    private static final ConcurrentLinkedQueue<List<WaystonesCompat.Stone>> DONE = new ConcurrentLinkedQueue<>();
+    // Each world owns its completion queue. A late task can only publish into its old queue.
+    private static final class Visit {
+        final ConcurrentLinkedQueue<List<WaystonesCompat.Stone>> done = new ConcurrentLinkedQueue<>();
+        volatile boolean failed;
+    }
     private static ExecutorService thread;
-    /** Counts the visits, so a search of a world left behind is dropped. */
-    private static volatile int visit;
-    private static volatile boolean failed;
+    private static Visit visit = new Visit();
 
     /** Every tick in single player: what was found taken in, a search started for each new circle of an activated stone. */
     static void tick(ServerLevel overworld, List<BlockPos> active, double radius) {
         List<WaystonesCompat.Stone> found;
-        while ((found = DONE.poll()) != null) WaystonesCompat.found(Level.OVERWORLD, found);
-        if (failed) return;
+        while ((found = visit.done.poll()) != null) WaystonesCompat.found(Level.OVERWORLD, found);
+        if (visit.failed) return;
         for (BlockPos p : active) {
             if (!SEARCHED.add(p.getX() + "," + p.getZ() + "," + radius)) continue;
             if (thread == null) {
@@ -54,15 +56,15 @@ final class WaystoneFinder {
                     return t;
                 });
             }
-            int at = visit;
+            Visit at = visit;
             thread.execute(() -> {
                 try {
                     List<WaystonesCompat.Stone> stones = search(overworld, p.getX() + 0.5, p.getZ() + 0.5, radius);
-                    if (at == visit) DONE.add(stones);
+                    at.done.add(stones);
                 } catch (Exception | LinkageError e) {
                     // A mod's generator that does not take this: only the stones seen show.
-                    if (!failed) TeyvatCartographia.LOGGER.warn("Waystones: the stones around an activated one could not be found", e);
-                    failed = true;
+                    if (!at.failed) TeyvatCartographia.LOGGER.warn("Waystones: the stones around an activated one could not be found", e);
+                    at.failed = true;
                 }
             });
         }
@@ -70,10 +72,10 @@ final class WaystoneFinder {
 
     /** Leaving the world: what is searched or on its way is forgotten. */
     static void forget() {
-        visit++;
+        visit = new Visit();
         SEARCHED.clear();
-        DONE.clear();
-        failed = false;
+        if (thread != null) thread.shutdownNow();
+        thread = null;
     }
 
     /** The wild waystones within {@code radius} blocks of (x, z). */
@@ -84,6 +86,7 @@ final class WaystoneFinder {
         ServerChunkCache cache = level.getChunkSource();
         ChunkGenerator generator = cache.getGenerator();
         for (int[] c : WaystoneLandRules.wildChunks(level.getSeed(), x, z, radius, settings.chunksBetween)) {
+            if (Thread.currentThread().isInterrupted()) return List.of();
             int bx = c[0] * 16, bz = c[1] * 16;
             int floor = generator.getFirstOccupiedHeight(bx, bz, Heightmap.Types.OCEAN_FLOOR_WG, level, cache.randomState());
             int surface = generator.getFirstOccupiedHeight(bx, bz, Heightmap.Types.WORLD_SURFACE_WG, level, cache.randomState());
