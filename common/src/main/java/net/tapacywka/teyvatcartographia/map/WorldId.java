@@ -66,7 +66,7 @@ public final class WorldId {
 
     // Keep the ID with the save. Legacy sp_ folders have no proof of ownership.
     static String saveFolder(Path save) throws IOException {
-        Path file = save.resolve("teyvatcartographia.uuid");
+        Path file = save.resolve(TeyvatCartographia.MOD_ID + ".uuid");
         if (Files.notExists(file)) {
             try {
                 Files.writeString(file, UUID.randomUUID().toString(), StandardOpenOption.CREATE_NEW);
