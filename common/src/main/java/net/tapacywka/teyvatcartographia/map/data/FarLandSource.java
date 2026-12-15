@@ -140,7 +140,7 @@ final class FarLandSource {
 
     /**
      * The function a mod's compiled density was made from: C2ME keeps it as a supplier, for the blending of old chunks.
-     * Found by the field's type, so no name of the mod's is needed; null when there is none or it is closed to us.
+     * Lookup by type avoids relying on field names. Returns null if no matching field is accessible.
      */
     private static DensityFunction original(DensityFunction f) {
         for (Class<?> c = f.getClass(); c != null && c != Object.class; c = c.getSuperclass()) {
@@ -150,7 +150,7 @@ final class FarLandSource {
                     field.setAccessible(true);
                     if (field.get(f) instanceof Supplier<?> s && s.get() instanceof DensityFunction d && d != f) return d;
                 } catch (RuntimeException | ReflectiveOperationException e) {
-                    // not open to us: the next field
+                    // Skip inaccessible fields.
                 }
             }
         }

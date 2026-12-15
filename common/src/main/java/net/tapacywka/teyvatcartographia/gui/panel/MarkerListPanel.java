@@ -42,9 +42,9 @@ import java.util.List;
  * next one. Rows fill a block centred vertically in the panel (shorter lists start at the block's top); longer lists
  * scroll smoothly ({@code SmoothScroll}: the wheel a row's distance per notch) and show a thin scroll bar, like the
  * pick list on the map.
- * At the bottom: Export and Import ({@link PinTransfer}); with Xaero's Minimap in the game Import opens a choice between
- * our file and Xaero's Minimap above the buttons (it stays open after a pick), without it our file at once; the outcome
- * is shown for a while in a popup left of the panel, pointing at the button that was used.
+ * The Export and Import buttons use {@link PinTransfer}. When Xaero's Minimap or its data is present,
+ * Import offers both formats and keeps the menu open after a selection. Otherwise it opens the native file picker.
+ * A temporary popup to the left of the panel points at the button that triggered it.
  */
 public final class MarkerListPanel extends SidePanel {
     /** Row: 2 text lines (9 + 2 + 9) with 4 units padding top and bottom = 28 = one tile. */
@@ -252,7 +252,7 @@ public final class MarkerListPanel extends SidePanel {
 
     // ------------------------------------------------------------------ export and import
 
-    /** True while the import choice (our file or Xaero's Minimap) is open above the button row. */
+    /** True while the import choice (native pin file or Xaero's Minimap) is open above the button row. */
     private boolean importMenu;
     /** The import choice sliding in from the right, its rows one after the other. */
     private final Slide importSlide = new Slide();
@@ -269,7 +269,7 @@ public final class MarkerListPanel extends SidePanel {
         return (contentW() - Grid.GAP) / 2f;
     }
 
-    /** Top of the n-th import choice above the button row (0 = the lowest: our own file, 1: Xaero's Minimap). */
+    /** Top of import option n above the buttons. The native format is at index 0 and Xaero's at index 1. */
     private float choiceY(int n) {
         return transferRowY() - (n + 1) * (Grid.ACTION_H + Grid.GAP);
     }
@@ -323,7 +323,7 @@ public final class MarkerListPanel extends SidePanel {
             return true;
         }
         if (Ui.actionHit(bx + half + Grid.GAP, row, half, mx, my)) {
-            // The choice of a source only with Xaero's Minimap in the game (or its data); else our own file at once.
+            // Offer a choice only if Xaero's Minimap or its data is present.
             if (ModCompat.xaero()) importMenu = !importMenu;
             else PinTransfer.importFile();
             return true;
