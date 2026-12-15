@@ -94,7 +94,7 @@ Every key can be changed in the game's controls.
 
 The map uses colours from block textures, including those from other mods.
 
-**Minecraft 26.4** supports Fabric and NeoForge. We checked the minimap, world map and settings on both loaders with Actually Amazing Config Screen 2.0.0. The optional integrations below have yet to be tested on 26.4.
+**Minecraft 26.4** runs on Fabric and NeoForge with Actually Amazing Config Screen 2.0.0. The minimap, world map and settings passed in-game checks on both loaders. The optional integrations below are still untested on 26.4.
 
 | Mod | What you get | 1.21.1 | 26.1.2 | 26.2 | 26.3 |
 |---|---|:-:|:-:|:-:|:-:|

@@ -18,7 +18,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Export and import of pins from the pin list: our own file ({@link MarkerFile}) and the waypoints of Xaero's Minimap
+ * The pin list supports the native pin format ({@link MarkerFile}) and waypoints from Xaero's Minimap
  * ({@link XaeroWaypoints}). The outcome is a small popup the pin list shows for a while beside the button that started it.
  */
 public final class PinTransfer {

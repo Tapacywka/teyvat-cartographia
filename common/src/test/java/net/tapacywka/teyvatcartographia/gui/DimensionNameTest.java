@@ -4,7 +4,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
-/** Modded dimensions without a name of ours: their id made readable, every word with a capital letter. */
+/** Dimensions without a display name use a title-cased version of their ID. */
 class DimensionNameTest {
     @Test
     void everyWordStartsWithACapital() {
