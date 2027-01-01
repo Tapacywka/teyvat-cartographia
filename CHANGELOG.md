@@ -10,6 +10,15 @@ also for Minecraft 26.1.2 (`+mc26.1.2-fabric`, `+mc26.1.2-neoforge`), since 0.7.
 
 ## [Unreleased]
 
+## [2.1.1] - 2027-01-01
+
+For Minecraft 26.4 and 26.4.1, one file for both per loader. On every other game version 2.1.0 is still the latest.
+
+### Fixed
+- Fabric: the game no longer crashes when you track a pin and its beam or the sparkles of its path are shown
+  ([#8](https://github.com/Tapacywka/teyvat-cartographia/issues/8)).
+- NeoForge: the mod starts on Minecraft 26.4.1. Update Actually Amazing Config Screen to its `+mc26.4.1` file too.
+
 ## [2.1.0] - 2026-12-15
 
 ### Added
@@ -693,7 +702,8 @@ The first public release, for Minecraft 1.21.1 on NeoForge 21.1. Client only.
 - Cached HUD layers, chunk work on worker threads and path searches in short slices: the mod is meant to cost at most
   2 to 3% FPS.
 
-[Unreleased]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.1.0...HEAD
+[Unreleased]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.1.1...HEAD
+[2.1.1]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.1.0%2Bmc26.4...v2.1.1
 [2.1.0]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.0.1...v2.1.0
 [2.0.1]: https://github.com/Tapacywka/teyvat-cartographia/compare/v2.0.0...v2.0.1
 [2.0.0]: https://github.com/Tapacywka/teyvat-cartographia/compare/v1.5.0...v2.0.0

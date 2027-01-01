@@ -53,6 +53,8 @@ env:
   AACS_CURSEFORGE: actually-amazing-config-screen
   # Both files on a release; one of them when run by hand (to finish an upload refused for one).
   LOADERS: ${{ inputs.loaders == 'fabric' && 'fabric' || inputs.loaders == 'neoforge' && 'neoforge' || 'fabric neoforge' }}
+  # The Minecraft versions a file is for besides the one in its name.
+  ALSO_FOR: '{"26.4.1": ["26.4"]}'
 
 jobs:
   publish:
@@ -139,10 +141,11 @@ jobs:
               else
                 deps=$required
               fi
+              gameVersions=$(jq -c --arg game "$game" '[$game] + (.[$game] // [])' <<< "$ALSO_FOR")
               data=$(jq -n --arg id "$id" --arg number "$number" --arg name "$number" --rawfile changelog changelog.md \
-                --arg loader "$loader" --arg game "$game" --argjson deps "$deps" --arg type "$RELEASE_TYPE" \
+                --arg loader "$loader" --argjson games "$gameVersions" --argjson deps "$deps" --arg type "$RELEASE_TYPE" \
                 '{project_id: $id, version_number: $number, name: $name, changelog: $changelog, dependencies: $deps,
-                  game_versions: [$game], version_type: $type, loaders: [$loader], featured: true,
+                  game_versions: $games, version_type: $type, loaders: [$loader], featured: true,
                   file_parts: ["file"], primary_file: "file"}')
               echo "Modrinth: $number from $jar"
               jq 'del(.changelog)' <<< "$data"
@@ -179,7 +182,13 @@ jobs:
           for game in $GAMES; do
             # The Java the game needs, as CurseForge names it.
             case "$game" in 1.*) javaName="Java 21" ;; *) javaName="Java 25" ;; esac
-            gameIds[$game]=$(pick "$game" minecraft-); javaIds[$game]=$(pick "$javaName" java)
+            found=()
+            for version in $(jq -r --arg game "$game" '$game, (.[$game] // [])[]' <<< "$ALSO_FOR"); do
+              id=$(pick "$version" minecraft-)
+              [ -n "$id" ] || { echo "CurseForge: Minecraft $version was not found"; exit 1; }
+              found+=("$id")
+            done
+            gameIds[$game]=$(IFS=,; echo "${found[*]}"); javaIds[$game]=$(pick "$javaName" java)
             echo "CurseForge IDs: Minecraft $game ${gameIds[$game]}, Client $client, $javaName ${javaIds[$game]}, Fabric $fabric, NeoForge $neoforge"
             for x in "${gameIds[$game]}" "$client" "${javaIds[$game]}" "$fabric" "$neoforge"; do [ -n "$x" ] || { echo "CurseForge: a game version was not found"; exit 1; }; done
           done
