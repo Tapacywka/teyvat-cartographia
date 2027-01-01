@@ -17,6 +17,7 @@
     "client": ["net.tapacywka.teyvatcartographia.fabric.TeyvatCartographiaFabric"],
     "modmenu": ["net.tapacywka.teyvatcartographia.fabric.ModMenuScreen"]
   },
+  "mixins": ${world_render_mixins},
   "depends": {
     "fabricloader": ">=0.16.0",
     "minecraft": "${minecraft_version_range}",

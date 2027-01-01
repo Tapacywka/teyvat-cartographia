@@ -25,7 +25,7 @@ jobs:
       fail-fast: false
       matrix:
         # An additional game for an existing release has its own tag. Normal runs cover every game.
-        game: ${{ fromJSON(endsWith(github.ref, '+mc26.4') && '["26.4"]' || '["26.1.2","26.2","26.3","26.4"]') }}
+        game: ${{ fromJSON(contains(github.ref, '+mc26.4') && '["26.4","26.4.1"]' || '["26.1.2","26.2","26.3","26.4","26.4.1"]') }}
     steps:
       - uses: actions/checkout@v7
 
@@ -44,9 +44,9 @@ jobs:
         run: |
           v=$(grep '^aacs_version=' gradle.properties | cut -d= -f2 | tr -d '\r')
           repo=https://github.com/Tapacywka/actually-amazing-config-screen.git
-          # The original 2.0.0 tag predates 26.4. Keep that tag intact for the older games.
+          # 2.0.0 for 26.4 and 26.4.1 has a tag of its own.
           ref="v$v+mc26"
-          if [ "$v" = "2.0.0" ] && [ "${{ matrix.game }}" = "26.4" ]; then ref="v$v+mc26.4"; fi
+          case "$v ${{ matrix.game }}" in "2.0.0 26.4"*) ref="v$v+mc26.4.1" ;; esac
           if ! git clone --depth 1 --branch "$ref" "$repo" ../aacs; then
             # A release builds against a released AACS only: without its tag the run stops instead of taking the branch.
             if [ "${{ github.ref_type }}" = "tag" ]; then echo "::error::AACS $ref has no tag yet: push it before the release tag"; exit 1; fi

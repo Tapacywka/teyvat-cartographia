@@ -33,20 +33,22 @@ tasks.withType(JavaCompile).configureEach {
 
 // What differs between the 26.x games sits beside main in src/mc<game>/java (one file per game, the same class name),
 // so `-Pmc=26.2` compiles main with src/mc26.2/java (see settings.gradle).
-sourceSets.main.java.srcDir("src/mc${minecraft_version}/java")
+// A patch release of the game may take the sources and resources of the one before it (source_minecraft_version).
+project.ext.game_source_version = findProperty('source_minecraft_version') ?: minecraft_version
+sourceSets.main.java.srcDir("src/mc${game_source_version}/java")
 // and the folders some of them share (version_sources: glfw for 26.1.2 and 26.2, sdl since 26.3)
 "${findProperty('version_sources') ?: ''}".split(',')*.trim().findAll().each { sourceSets.main.java.srcDir("src/$it/java") }
 
 // Classes a game moved to another package (26.3: blaze3d's GPU API to com.mojang.renderpearl): versions/<game>.renames
 // lists "old.package.Name new.package.Name" per line, and main is compiled from a copy with those names swapped.
-def renames = rootProject.file("versions/${minecraft_version}.renames")
+def renames = rootProject.file("versions/${game_source_version}.renames")
 // Older GUI signatures share one adapter. On 26.3 it also needs the RenderPipeline rename.
 if (!renames.exists()) sourceSets.main.java.srcDir('src/pre264/java')
 if (renames.exists()) {
     def pairs = renames.readLines().findAll { it.trim() && !it.trim().startsWith('#') }.collect { it.trim().split(/\s+/) }
     def renameSources = tasks.register('renameSources', Sync) {
         from 'src/main/java'
-        if (minecraft_version != '26.4') from 'src/pre264/java'
+        if (game_source_version != '26.4') from 'src/pre264/java'
         into layout.buildDirectory.dir('renamedSources/java')
         inputs.file renames
         filteringCharset = 'UTF-8'
@@ -61,7 +63,7 @@ if (renames.exists()) {
 }
 
 // GUI pipeline snippets are gone in 26.4. Use the same access rules at build time and in the JAR.
-if (minecraft_version == '26.4') {
+if (game_source_version == '26.4') {
     tasks.named('processResources', ProcessResources) {
         exclude { it.file == rootProject.file('common/src/main/resources/META-INF/accesstransformer.cfg') }
         from rootProject.file('common/src/mc26.4/resources')

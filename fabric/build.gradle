@@ -5,7 +5,7 @@ plugins {
 
 // 26.4 supplies its own LWJGL 3.4.3-mojang. Loom 1.14's legacy library
 // upgrade processors require a numeric patch version.
-if (minecraft_version == '26.4') {
+if (game_source_version == '26.4') {
     loom.libraryProcessors.set([])
 }
 
@@ -29,6 +29,7 @@ dependencies {
 }
 
 processResources {
+    if (game_source_version == '26.4') from 'src/mc26.4/resources'
     def props = [
             mod_id                 : mod_id,
             mod_name               : mod_name,
@@ -38,6 +39,7 @@ processResources {
             mod_description        : mod_description,
             minecraft_version_range: fabric_minecraft_range,
             aacs_min_version       : aacs_min_version,
+            world_render_mixins    : game_source_version == '26.4' ? '["teyvatcartographia.mc26.4.mixins.json"]' : '[]',
     ]
     inputs.properties props
     filesMatching('fabric.mod.json') { expand props }
@@ -45,6 +47,6 @@ processResources {
 
 tasks.withType(JavaCompile).configureEach {
     // Source file names and line numbers (crash reports still point at the line), no tables of local variable names:
-    // no mixins on this branch, the only classes Sinytra Connector needs them in.
+    // the 26.4 mixin captures no locals.
     options.debugOptions.debugLevel = 'source,lines'
 }

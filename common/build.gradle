@@ -11,7 +11,7 @@ neoForge {
     }
     // The fields of the game the mod reaches (NeoForge reads the same file from the JAR, Fabric has its own
     // access widener with the same entries).
-    def rules = minecraft_version == '26.4' ? 'mc26.4' : 'main'
+    def rules = game_source_version == '26.4' ? 'mc26.4' : 'main'
     accessTransformers.from(file("src/${rules}/resources/META-INF/accesstransformer.cfg"))
     // The unit tests use the game's classes too (codecs, keys, registries).
     addModdingDependenciesTo(sourceSets.test)
@@ -54,6 +54,7 @@ tasks.named('test', Test).configure {
     useJUnitPlatform()
     // The tests read the mod's resources and sources from here.
     systemProperty 'teyvatcartographia.projectDir', projectDir.absolutePath
+    systemProperty 'teyvatcartographia.sourceVersion', game_source_version
     testLogging {
         events 'failed'
         exceptionFormat = 'full'

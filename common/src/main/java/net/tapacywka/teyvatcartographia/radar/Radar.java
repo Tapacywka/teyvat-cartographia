@@ -777,15 +777,4 @@ public final class Radar {
             if (arrows && e.level != 0) heightArrow(g, sx + ox + 1.4f, sy - oy + 0.4f, minimap ? 1.3f : 1.7f, e.level, a);
         }
     }
-
-    /** One face of the table ({@code id}) as the radar draws a mob's head, in a frame of {@code frame}, {@code size} across. */
-    public static void sampleFace(GuiGraphicsExtractor g, String id, float x, float y, float size, int frame) {
-        MobFaces.Face face = MobFaces.of(id);
-        if (face != null) head(g, texture(face), face, x, y, size, frame, 1f);
-    }
-
-    /** The colour of a kind of mob on the radar (the settings' pictures). */
-    public static int sampleColour(RadarRules.Kind kind) {
-        return colour(kind);
-    }
 }

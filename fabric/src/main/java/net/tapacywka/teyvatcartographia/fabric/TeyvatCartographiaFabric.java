@@ -1,7 +1,5 @@
 package net.tapacywka.teyvatcartographia.fabric;
 
-import net.tapacywka.teyvatcartographia.version.Game;
-
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
@@ -10,10 +8,8 @@ import net.fabricmc.fabric.api.client.keymapping.v1.KeyMappingHelper;
 import net.fabricmc.fabric.api.client.message.v1.ClientReceiveMessageEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
 import net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry;
-import net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents;
 import net.fabricmc.fabric.api.resource.v1.ResourceLoader;
 import net.minecraft.client.KeyMapping;
-import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.packs.PackType;
 import net.tapacywka.teyvatcartographia.TeyvatCartographia;
@@ -51,10 +47,7 @@ public final class TeyvatCartographiaFabric implements ClientModInitializer {
         ClientPlayConnectionEvents.DISCONNECT.register((handler, mc) -> ClientEvents.loggingOut());
         // The game closed from inside a world (the window shut): the disconnect above may not come any more.
         ClientLifecycleEvents.CLIENT_STOPPING.register(mc -> ClientEvents.loggingOut());
-        LevelRenderEvents.END_MAIN.register(ctx -> {
-            Minecraft mc = Minecraft.getInstance();
-            WorldMarkerLayer.afterLevel(ctx.levelState().cameraRenderState.viewRotationMatrix, Game.camera(), mc.getDeltaTracker());
-        });
+        FabricWorldRendering.register();
         // Development tests (package devtest) are not in the JAR: started by name, only when a test run asks.
         if (System.getProperty("teyvatcartographia.devtest") != null) {
             try {
